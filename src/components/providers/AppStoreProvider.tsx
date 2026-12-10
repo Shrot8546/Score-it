@@ -905,15 +905,15 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     document.addEventListener('visibilitychange', handleVisibility);
 
     let timerId: number | null = null;
-    if (
-      syncSettings.frequencyMode === 'over_or_5m' ||
-      syncSettings.frequencyMode === 'interval'
-    ) {
-      const minutes =
-        syncSettings.frequencyMode === 'over_or_5m' ? 5 : syncSettings.intervalMinutes;
+    if (syncSettings.frequencyMode !== 'manual') {
       timerId = window.setInterval(() => {
-        void syncNow();
-      }, minutes * 60 * 1000);
+        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+        void getPendingOrFailedSyncEvents().then((pending) => {
+          if (pending.length > 0) {
+            void syncNow();
+          }
+        });
+      }, 30 * 1000);
     }
 
     return () => {
