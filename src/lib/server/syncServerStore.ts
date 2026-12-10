@@ -166,7 +166,7 @@ async function persistBatchToSupabase(params: {
 
     if (params.snapshot?.matches?.length) {
       for (const m of params.snapshot.matches) {
-        await admin.from('matches').upsert(
+        const { error: mErr } = await admin.from('matches').upsert(
           {
             id: m.id,
             match_name: m.matchName,
@@ -187,8 +187,9 @@ async function persistBatchToSupabase(params: {
           },
           { onConflict: 'id' }
         );
+        if (mErr) return { ok: false, warning: `matches: ${mErr.message}` };
 
-        await admin.from('match_rules').upsert(
+        const { error: rErr } = await admin.from('match_rules').upsert(
           {
             id: m.rules.id,
             match_id: m.id,
@@ -225,9 +226,10 @@ async function persistBatchToSupabase(params: {
           },
           { onConflict: 'match_id' }
         );
+        if (rErr) return { ok: false, warning: `match_rules: ${rErr.message}` };
 
         if (m.teams.length > 0) {
-          await admin.from('teams').upsert(
+          const { error: tErr } = await admin.from('teams').upsert(
             m.teams.map((t) => ({
               id: t.id,
               match_id: m.id,
@@ -237,10 +239,11 @@ async function persistBatchToSupabase(params: {
             })),
             { onConflict: 'id' }
           );
+          if (tErr) return { ok: false, warning: `teams: ${tErr.message}` };
         }
 
         if (m.attendance.length > 0) {
-          await admin.from('match_attendance').upsert(
+          const { error: aErr } = await admin.from('match_attendance').upsert(
             m.attendance.map((a) => ({
               id: a.id,
               match_id: m.id,
@@ -251,10 +254,11 @@ async function persistBatchToSupabase(params: {
             })),
             { onConflict: 'id' }
           );
+          if (aErr) return { ok: false, warning: `match_attendance: ${aErr.message}` };
         }
 
         if (m.teamPlayers.length > 0) {
-          await admin.from('team_players').upsert(
+          const { error: tpErr } = await admin.from('team_players').upsert(
             m.teamPlayers.map((tp) => ({
               id: tp.id,
               match_id: m.id,
@@ -268,25 +272,28 @@ async function persistBatchToSupabase(params: {
             })),
             { onConflict: 'id' }
           );
+          if (tpErr) return { ok: false, warning: `team_players: ${tpErr.message}` };
         }
 
         for (const t of m.teams) {
           if (t.captainTeamPlayerId) {
-            await admin
+            const { error: capErr } = await admin
               .from('teams')
               .update({ captain_team_player_id: t.captainTeamPlayerId })
               .eq('id', t.id);
+            if (capErr) return { ok: false, warning: `teams.captain: ${capErr.message}` };
           }
         }
         if (m.tossWinnerTeamId) {
-          await admin
+          const { error: tossErr } = await admin
             .from('matches')
             .update({ toss_winner_team_id: m.tossWinnerTeamId })
             .eq('id', m.id);
+          if (tossErr) return { ok: false, warning: `matches.toss: ${tossErr.message}` };
         }
 
         if (m.innings.length > 0) {
-          await admin.from('innings').upsert(
+          const { error: iErr } = await admin.from('innings').upsert(
             m.innings.map((i) => ({
               id: i.id,
               match_id: m.id,
@@ -317,6 +324,7 @@ async function persistBatchToSupabase(params: {
             })),
             { onConflict: 'id' }
           );
+          if (iErr) return { ok: false, warning: `innings: ${iErr.message}` };
         }
 
         const keepIds = new Set(m.deliveries.map((d) => d.id));
@@ -328,11 +336,12 @@ async function persistBatchToSupabase(params: {
           .map((row) => row.id)
           .filter((id) => !keepIds.has(id));
         if (undoneIds.length > 0) {
-          await admin.from('deliveries').delete().in('id', undoneIds);
+          const { error: delErr } = await admin.from('deliveries').delete().in('id', undoneIds);
+          if (delErr) return { ok: false, warning: `deliveries.delete: ${delErr.message}` };
         }
 
         if (m.deliveries.length > 0) {
-          await admin.from('deliveries').upsert(
+          const { error: dErr } = await admin.from('deliveries').upsert(
             m.deliveries.map((d) => ({
               id: d.id,
               match_id: m.id,
@@ -363,12 +372,13 @@ async function persistBatchToSupabase(params: {
             })),
             { onConflict: 'id' }
           );
+          if (dErr) return { ok: false, warning: `deliveries: ${dErr.message}` };
 
           const wickets = m.deliveries
             .map((d) => d.wicket)
             .filter((w): w is NonNullable<typeof w> => Boolean(w));
           if (wickets.length > 0) {
-            await admin.from('wickets').upsert(
+            const { error: wErr } = await admin.from('wickets').upsert(
               wickets.map((w) => ({
                 id: w.id,
                 match_id: w.matchId,
@@ -388,11 +398,12 @@ async function persistBatchToSupabase(params: {
               })),
               { onConflict: 'delivery_id' }
             );
+            if (wErr) return { ok: false, warning: `wickets: ${wErr.message}` };
           }
         }
 
         if (m.result) {
-          await admin.from('match_results').upsert(
+          const { error: resErr } = await admin.from('match_results').upsert(
             {
               id: m.result.id,
               match_id: m.id,
@@ -405,6 +416,7 @@ async function persistBatchToSupabase(params: {
             },
             { onConflict: 'match_id' }
           );
+          if (resErr) return { ok: false, warning: `match_results: ${resErr.message}` };
         } else {
           await admin.from('match_results').delete().eq('match_id', m.id);
         }
@@ -627,14 +639,9 @@ export async function updateGlobalSyncPolicy(params: {
   };
 
   const task = writeChain.then(async () => {
-    const store = await ensureReadStore();
-    store.syncPolicy = next;
-    store.lastUpdatedAt = next.updatedAt;
-    await writeStore(store);
-
     const admin = getSupabaseAdmin();
     if (admin) {
-      await admin.from('sync_policy').upsert(
+      const { error } = await admin.from('sync_policy').upsert(
         {
           id: 'global',
           frequency_mode: next.frequencyMode,
@@ -645,7 +652,16 @@ export async function updateGlobalSyncPolicy(params: {
         },
         { onConflict: 'id' }
       );
+      if (error) {
+        return { ok: false, status: 500, error: error.message };
+      }
+      return { ok: true, syncPolicy: next };
     }
+
+    const store = await ensureReadStore();
+    store.syncPolicy = next;
+    store.lastUpdatedAt = next.updatedAt;
+    await writeStore(store);
 
     return { ok: true, syncPolicy: next };
   });
@@ -979,12 +995,96 @@ export async function processSyncBatch(params: {
   syncPolicy: GlobalSyncPolicy;
 }> {
   const task = writeChain.then(async () => {
-    const store = await ensureReadStore();
-    const processedSet = new Set(store.processedEventIds);
+    const admin = getSupabaseAdmin();
     const ackedEventIds: string[] = [];
     const duplicateEventIds: string[] = [];
     const conflicts: Array<{ matchId: string; message: string }> = [];
     const serverTimestamp = new Date().toISOString();
+
+    if (admin) {
+      const eventIds = params.events.map((e) => e.eventId);
+      const processedSet = new Set<string>();
+      if (eventIds.length > 0) {
+        const { data: existingEvts } = await admin
+          .from('sync_events_log')
+          .select('event_id')
+          .in('event_id', eventIds);
+        for (const row of existingEvts ?? []) {
+          processedSet.add(String(row.event_id));
+        }
+      }
+
+      const conflictMatchIds = new Set<string>();
+      const filteredMatches: MatchRecord[] = [];
+      if (params.snapshot?.matches?.length) {
+        const incomingIds = params.snapshot.matches.map((m) => m.id);
+        const { data: existingMatches } = await admin
+          .from('matches')
+          .select('id, status, authoritative_device_id')
+          .in('id', incomingIds);
+        const existingMap = new Map(
+          (existingMatches ?? []).map((row) => [String(row.id), row])
+        );
+
+        for (const incomingMatch of params.snapshot.matches) {
+          const existing = existingMap.get(incomingMatch.id);
+          if (
+            params.scoringMode === 'local_first' &&
+            existing?.authoritative_device_id &&
+            existing.authoritative_device_id !== params.deviceId &&
+            existing.status === 'live'
+          ) {
+            conflictMatchIds.add(incomingMatch.id);
+            conflicts.push({
+              matchId: incomingMatch.id,
+              message: `Match is owned by another scoring device (${existing.authoritative_device_id}). Switch to Live Sync or confirm takeover.`,
+            });
+            continue;
+          }
+          filteredMatches.push(incomingMatch);
+        }
+      }
+
+      for (const evt of params.events) {
+        if (processedSet.has(evt.eventId)) {
+          duplicateEventIds.push(evt.eventId);
+          ackedEventIds.push(evt.eventId);
+          continue;
+        }
+        if (evt.matchId && conflictMatchIds.has(evt.matchId)) {
+          continue;
+        }
+        processedSet.add(evt.eventId);
+        ackedEventIds.push(evt.eventId);
+      }
+
+      const sbRes = await persistBatchToSupabase({
+        deviceId: params.deviceId,
+        events: params.events.filter((e) => ackedEventIds.includes(e.eventId)),
+        snapshot: {
+          ...params.snapshot,
+          matches: filteredMatches,
+        },
+        serverTimestamp,
+      });
+
+      if (!sbRes.ok) {
+        throw new Error(sbRes.warning ?? 'Failed to persist sync batch to Supabase.');
+      }
+
+      const syncPolicy = await getGlobalSyncPolicy();
+      return {
+        ackedEventIds,
+        duplicateEventIds,
+        conflicts,
+        serverTimestamp,
+        supabaseSynced: true,
+        syncPolicy,
+      };
+    }
+
+    const store = await ensureReadStore();
+    const processedSet = new Set(store.processedEventIds);
 
     if (params.snapshot?.profiles) {
       const map = new Map(store.profiles.map((p) => [p.id, p]));
@@ -1048,13 +1148,6 @@ export async function processSyncBatch(params: {
 
     await writeStore(store);
 
-    const sbRes = await persistBatchToSupabase({
-      deviceId: params.deviceId,
-      events: params.events.filter((e) => ackedEventIds.includes(e.eventId)),
-      snapshot: params.snapshot,
-      serverTimestamp,
-    });
-
     const syncPolicy = await getGlobalSyncPolicy();
 
     return {
@@ -1062,7 +1155,7 @@ export async function processSyncBatch(params: {
       duplicateEventIds,
       conflicts,
       serverTimestamp,
-      supabaseSynced: sbRes.ok,
+      supabaseSynced: false,
       syncPolicy,
     };
   });
