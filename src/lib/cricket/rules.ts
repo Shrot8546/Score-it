@@ -1,0 +1,214 @@
+import type { MatchFormat, MatchRules, RuleChangeFieldDiff } from '@/types/cricket';
+import { generateId } from '@/lib/utils';
+
+export const FORMAT_OVERS: Record<Exclude<MatchFormat, 'CUSTOM'>, number> = {
+  T10: 10,
+  T12: 12,
+  T15: 15,
+  T20: 20,
+};
+
+export function createDefaultMatchRules(
+  matchId: string,
+  overs: number = 10,
+  playersPerTeam: number = 8,
+  lastManBatting: boolean = false
+): MatchRules {
+  const maxWickets = lastManBatting
+    ? Math.max(1, playersPerTeam)
+    : Math.max(1, playersPerTeam - 1);
+
+  return {
+    id: generateId(),
+    matchId,
+    // A. No-Ball Rules
+    noBallPenaltyRuns: 1,
+    noBallBatterCanScoreOffBat: true,
+    noBallAdditionalRunningAllowed: true,
+    noBallBatterRunsCountInStats: true,
+    noBallFreeHitAwarded: true,
+    noBallCountsAsLegal: false,
+    // B. Wide Rules
+    wideRuleMode: 'fixed_1',
+    wideCustomPenaltyRuns: 1,
+    wideConsecutiveSequence: [1, 1, 0, 1],
+    wideSequenceOverflow: 'repeat',
+    wideBattersCanRunAdditional: true,
+    wideAdditionalRunsAddedToTeam: true,
+    wideAdditionalRunsCountAsBatterRuns: false,
+    wideCountsAsLegal: false,
+    // C. Other Rules
+    byesEnabled: true,
+    legByesEnabled: true,
+    runOutRule: 'standard',
+    retiredHurtAllowed: true,
+    retiredOutAllowed: true,
+    maxWickets,
+    maxOvers: overs,
+    maxOversPerBowler: Math.max(2, Math.ceil(overs / 4)),
+    powerplayOvers: null,
+    freeHitCarriesOverOnExtras: true,
+    overthrowRunsAllowed: true,
+    penaltyRunsAllowed: true,
+    lastManBatting,
+    oneTipOneHandCatch: false,
+    customRules: [],
+    rulesConfirmed: false,
+  };
+}
+
+/**
+ * Resolve the wide penalty runs for the Nth consecutive wide (1-indexed).
+ * Example: sequence [1, 1, 0, 1]
+ *   seq 1 -> +1
+ *   seq 2 -> +1
+ *   seq 3 -> +0
+ *   seq 4 -> +1
+ *   seq 5 -> if 'repeat' -> index 0 (+1); if 'continue_last' -> index 3 (+1)
+ */
+export function resolveWidePenalty(consecutiveWideNumber: number, rules: MatchRules): number {
+  const n = Math.max(1, Math.floor(consecutiveWideNumber));
+  switch (rules.wideRuleMode) {
+    case 'fixed_1':
+      return 1;
+    case 'fixed_custom':
+      return Math.max(0, rules.wideCustomPenaltyRuns);
+    case 'every_2_consecutive_1':
+      return n % 2 === 0 ? 1 : 0;
+    case 'custom_sequence': {
+      const seq = rules.wideConsecutiveSequence.length > 0 ? rules.wideConsecutiveSequence : [1];
+      const idx = n - 1;
+      if (idx < seq.length) {
+        return Math.max(0, seq[idx]);
+      }
+      if (rules.wideSequenceOverflow === 'repeat') {
+        return Math.max(0, seq[idx % seq.length]);
+      }
+      return Math.max(0, seq[seq.length - 1]);
+    }
+    default:
+      return 1;
+  }
+}
+
+export function previewWideSequence(rules: MatchRules, length: number = 6): number[] {
+  return Array.from({ length }, (_, idx) => resolveWidePenalty(idx + 1, rules));
+}
+
+export interface RuleSummarySection {
+  category: string;
+  items: string[];
+}
+
+export function buildRulesSummary(rules: MatchRules): RuleSummarySection[] {
+  const wideDesc = (() => {
+    switch (rules.wideRuleMode) {
+      case 'fixed_1':
+        return 'Every wide = +1 run';
+      case 'fixed_custom':
+        return `Every wide = +${rules.wideCustomPenaltyRuns} runs`;
+      case 'every_2_consecutive_1':
+        return 'Every 2nd consecutive wide = +1 run (1st=0, 2nd=+1, 3rd=0, 4th=+1)';
+      case 'custom_sequence': {
+        const preview = rules.wideConsecutiveSequence.map((v, i) => `#${i + 1}: +${v}`).join(', ');
+        const overflow = rules.wideSequenceOverflow === 'repeat' ? 'repeats' : 'holds last value';
+        return `Custom sequence (${preview}; then ${overflow})`;
+      }
+    }
+  })();
+
+  return [
+    {
+      category: 'No-Ball Rules',
+      items: [
+        `Penalty: +${rules.noBallPenaltyRuns} run${rules.noBallPenaltyRuns === 1 ? '' : 's'}`,
+        `Runs off bat: ${rules.noBallBatterCanScoreOffBat ? 'Allowed' : 'Disabled'}${
+          rules.noBallBatterCanScoreOffBat
+            ? rules.noBallBatterRunsCountInStats
+              ? ' (counts in batter stats)'
+              : ' (team extras only)'
+            : ''
+        }`,
+        `Additional running runs: ${rules.noBallAdditionalRunningAllowed ? 'Allowed' : 'No'}`,
+        `Free hit awarded: ${rules.noBallFreeHitAwarded ? 'Yes' : 'No'}`,
+        `Counts as legal delivery: ${rules.noBallCountsAsLegal ? 'Yes' : 'No'}`,
+      ],
+    },
+    {
+      category: 'Wide Rules',
+      items: [
+        wideDesc,
+        `Additional running runs: ${
+          rules.wideBattersCanRunAdditional
+            ? `Allowed (${rules.wideAdditionalRunsAddedToTeam ? 'added to team' : 'not added'}${
+                rules.wideAdditionalRunsCountAsBatterRuns ? ', counts as batter runs' : ', as extras'
+              })`
+            : 'Not allowed'
+        }`,
+        `Counts as legal delivery: ${rules.wideCountsAsLegal ? 'Yes' : 'No'}`,
+      ],
+    },
+    {
+      category: 'Match & Colony Rules',
+      items: [
+        `Max Overs: ${rules.maxOvers}${rules.maxOversPerBowler ? ` • Max ${rules.maxOversPerBowler} ov/bowler` : ''}${rules.powerplayOvers ? ` • PP: ${rules.powerplayOvers} ov` : ''}`,
+        `Max Wickets: ${rules.maxWickets}${rules.lastManBatting ? ' (Last Man Batting ON)' : ''}`,
+        `Byes: ${rules.byesEnabled ? 'ON' : 'OFF'} • Leg Byes: ${rules.legByesEnabled ? 'ON' : 'OFF'}`,
+        `Overthrows: ${rules.overthrowRunsAllowed ? 'ON' : 'OFF'} • Penalty Runs: ${rules.penaltyRunsAllowed ? 'ON' : 'OFF'}`,
+        `Retired Hurt: ${rules.retiredHurtAllowed ? 'Allowed' : 'No'} • Retired Out: ${rules.retiredOutAllowed ? 'Allowed' : 'No'}`,
+        `One-Tip-One-Hand Catch: ${rules.oneTipOneHandCatch ? 'Enabled' : 'Disabled'}`,
+        ...rules.customRules
+          .filter((r) => r.enabled)
+          .map((r) => `${r.title}${r.description ? `: ${r.description}` : ''}`),
+      ],
+    },
+  ];
+}
+
+export function diffMatchRules(prev: MatchRules, next: MatchRules): RuleChangeFieldDiff[] {
+  const fields: Array<{ key: keyof MatchRules; label: string }> = [
+    { key: 'maxOvers', label: 'Total Overs' },
+    { key: 'maxWickets', label: 'Max Wickets' },
+    { key: 'maxOversPerBowler', label: 'Overs Per Bowler' },
+    { key: 'powerplayOvers', label: 'Powerplay Overs' },
+    { key: 'noBallPenaltyRuns', label: 'No-Ball Penalty' },
+    { key: 'noBallFreeHitAwarded', label: 'No-Ball Free Hit' },
+    { key: 'noBallBatterCanScoreOffBat', label: 'NB Runs Off Bat' },
+    { key: 'wideRuleMode', label: 'Wide Penalty Mode' },
+    { key: 'wideCustomPenaltyRuns', label: 'Wide Custom Penalty' },
+    { key: 'wideConsecutiveSequence', label: 'Wide Consecutive Sequence' },
+    { key: 'wideSequenceOverflow', label: 'Wide Sequence Overflow' },
+    { key: 'freeHitCarriesOverOnExtras', label: 'Free Hit Carries Over' },
+    { key: 'byesEnabled', label: 'Byes Enabled' },
+    { key: 'legByesEnabled', label: 'Leg Byes Enabled' },
+    { key: 'lastManBatting', label: 'Last Man Batting' },
+    { key: 'oneTipOneHandCatch', label: 'One-Tip-One-Hand Catch' },
+    { key: 'customRules', label: 'Custom Colony Rules' },
+  ];
+
+  const fmt = (v: unknown): string => {
+    if (v === null || v === undefined) return 'None';
+    if (typeof v === 'boolean') return v ? 'ON' : 'OFF';
+    if (Array.isArray(v)) {
+      if (v.length === 0) return 'None';
+      if (typeof v[0] === 'number') return `[${v.join(', ')}]`;
+      return `${v.length} rule(s)`;
+    }
+    return String(v);
+  };
+
+  const diffs: RuleChangeFieldDiff[] = [];
+  for (const f of fields) {
+    const pVal = fmt(prev[f.key]);
+    const nVal = fmt(next[f.key]);
+    if (pVal !== nVal) {
+      diffs.push({
+        field: String(f.key),
+        label: f.label,
+        previousValue: pVal,
+        newValue: nVal,
+      });
+    }
+  }
+  return diffs;
+}
