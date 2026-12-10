@@ -137,8 +137,8 @@ export default function PlayersPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl font-extrabold text-white">Players</h1>
-          <p className="text-xs text-zinc-400">
+          <h1 className="text-xl font-extrabold text-black">Players</h1>
+          <p className="text-xs text-zinc-500">
             Permanent ScoreIt Player IDs, ratings, comparisons & guest linking
           </p>
         </div>
@@ -164,13 +164,13 @@ export default function PlayersPage() {
       </div>
 
       {matchingGuestAlert && (
-        <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="text-xs text-amber-100">
+        <div className="rounded-2xl border border-zinc-300 bg-white p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="text-xs text-zinc-800">
             <p className="font-semibold">
               Guest match found: {matchingGuestAlert.guest.fullName} (
               {matchingGuestAlert.guest.guestUid})
             </p>
-            <p className="text-amber-200/80">
+            <p className="text-zinc-500">
               Link their guest match stats to {matchingGuestAlert.newPlayer.fullName} (
               {matchingGuestAlert.newPlayer.playerUid})?
             </p>
@@ -203,7 +203,7 @@ export default function PlayersPage() {
 
         <TabsContent value="registered" className="space-y-3">
           <div className="relative">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-9500" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -212,7 +212,7 @@ export default function PlayersPage() {
             />
           </div>
 
-          <div className="rounded-2xl border border-[#222834] bg-[#11151B] divide-y divide-[#1B2029] overflow-hidden">
+          <div className="rounded-2xl border border-zinc-200 bg-white divide-y divide-zinc-200 overflow-hidden">
             {filteredPlayers.map((p) => {
               const linkedGuests = new Set(
                 state.guestPlayers.filter((g) => g.linkedPlayerId === p.id).map((g) => g.id)
@@ -221,19 +221,19 @@ export default function PlayersPage() {
               return (
                 <div
                   key={p.id}
-                  className="flex items-center justify-between gap-2 px-4 py-3 hover:bg-[#161B23] transition-colors"
+                  className="flex items-center justify-between gap-2 px-4 py-3 hover:bg-zinc-100 transition-colors"
                 >
                   <Link
                     href={`/players/${p.id}`}
                     className="flex-1 min-w-0 flex items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="h-10 w-10 rounded-full bg-[#181E27] border border-[#2B3342] flex items-center justify-center text-xs font-bold text-emerald-300 shrink-0">
+                      <div className="h-10 w-10 rounded-full bg-zinc-100 border border-zinc-200 flex items-center justify-center text-xs font-bold text-black shrink-0">
                         {getInitials(p.fullName)}
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <p className="text-sm font-semibold text-white truncate">{p.fullName}</p>
+                          <p className="text-sm font-semibold text-black truncate">{p.fullName}</p>
                           <Badge variant="outline" className="text-[10px] px-1.5 py-0 whitespace-nowrap shrink-0">
                             {p.playerUid}
                           </Badge>
@@ -243,7 +243,7 @@ export default function PlayersPage() {
                             </Badge>
                           )}
                         </div>
-                        <p className="text-xs text-zinc-400 tabular-nums mt-0.5">
+                        <p className="text-xs text-zinc-500 tabular-nums mt-0.5">
                           {maskPhone(p.phone)}
                         </p>
                       </div>
@@ -251,8 +251,8 @@ export default function PlayersPage() {
 
                     <div className="flex items-center gap-2 shrink-0">
                       <div className="text-right tabular-nums">
-                        <p className="text-xs font-bold text-emerald-400">{stats.runs} runs</p>
-                        <p className="text-[11px] text-zinc-400">
+                        <p className="text-xs font-bold text-black">{stats.runs} runs</p>
+                        <p className="text-[11px] text-zinc-500">
                           {stats.wickets} wkts • {stats.matches}m
                         </p>
                       </div>
@@ -264,7 +264,7 @@ export default function PlayersPage() {
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="h-8 w-8 p-0 text-red-400 hover:text-red-300 shrink-0"
+                      className="h-8 w-8 p-0 text-red-600 hover:text-red-600 shrink-0"
                       aria-label={`Delete ${p.fullName}`}
                       onClick={() => setDeletingPlayer(p)}
                     >
@@ -279,7 +279,7 @@ export default function PlayersPage() {
 
         <TabsContent value="guests" className="space-y-3">
           {state.guestPlayers.length === 0 ? (
-            <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-6 text-center text-xs text-zinc-400">
+            <div className="rounded-2xl border border-zinc-200 bg-white p-6 text-center text-xs text-zinc-500">
               No guest players recorded yet.
             </div>
           ) : (
@@ -291,20 +291,20 @@ export default function PlayersPage() {
                 return (
                   <div
                     key={g.id}
-                    className="rounded-2xl border border-[#222834] bg-[#11151B] p-3.5 flex items-center justify-between gap-3"
+                    className="rounded-2xl border border-zinc-200 bg-white p-3.5 flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <p className="text-sm font-semibold text-white truncate">{g.fullName}</p>
+                        <p className="text-sm font-semibold text-black truncate">{g.fullName}</p>
                         <Badge variant="amber" className="text-[10px] whitespace-nowrap shrink-0">
                           {g.guestUid}
                         </Badge>
                       </div>
-                      <p className="text-xs text-zinc-400 mt-0.5">
+                      <p className="text-xs text-zinc-500 mt-0.5">
                         {g.phone ? maskPhone(g.phone) : 'No phone provided'}
                       </p>
                       {linkedTo && (
-                        <p className="text-xs text-emerald-400 flex items-center gap-1 mt-1">
+                        <p className="text-xs text-zinc-800 flex items-center gap-1 mt-1">
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           Linked to {linkedTo.fullName} ({linkedTo.playerUid})
                         </p>
@@ -350,7 +350,7 @@ export default function PlayersPage() {
                           type="button"
                           size="sm"
                           variant="ghost"
-                          className="h-8 w-8 p-0 text-red-400 hover:text-red-300"
+                          className="h-8 w-8 p-0 text-red-600 hover:text-red-600"
                           aria-label={`Delete guest ${g.fullName}`}
                           onClick={() => setDeletingGuest(g)}
                         >
@@ -373,7 +373,7 @@ export default function PlayersPage() {
             <DialogTitle>Register ScoreIt Player</DialogTitle>
             <DialogDescription>
               Creates a permanent Player UID and a login profile with default 4-digit PIN{' '}
-              <strong className="text-emerald-300">1234</strong> (player can change it after signing in).
+              <strong className="text-black">1234</strong> (player can change it after signing in).
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleAddPlayer} className="space-y-3 mt-2">
@@ -413,15 +413,15 @@ export default function PlayersPage() {
               />
             </div>
 
-            {formError && <p className="text-xs text-red-400">{formError}</p>}
+            {formError && <p className="text-xs text-red-600">{formError}</p>}
 
             {duplicateAlert && (
-              <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-2">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-200">
+              <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 space-y-2">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-red-600">
                   <AlertTriangle className="h-4 w-4 shrink-0" />
                   <span>Duplicate Account Prevented</span>
                 </div>
-                <p className="text-xs text-zinc-200">
+                <p className="text-xs text-zinc-800">
                   {duplicateAlert.fullName} ({duplicateAlert.playerUid}) is already registered with{' '}
                   {maskPhone(duplicateAlert.phone)}.
                 </p>
@@ -466,12 +466,12 @@ export default function PlayersPage() {
                   onClick={() => setLinkTargetPlayerId(p.id)}
                   className={`w-full flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer ${
                     linkTargetPlayerId === p.id
-                      ? 'border-emerald-500 bg-emerald-500/15 text-emerald-200'
-                      : 'border-[#252C38] bg-[#0B0E12] text-zinc-300'
+                      ? 'border-black bg-black text-white'
+                      : 'border-zinc-200 bg-white text-zinc-700'
                   }`}
                 >
                   <span>{p.fullName}</span>
-                  <span className="text-zinc-400">{p.playerUid}</span>
+                  <span className="text-zinc-500">{p.playerUid}</span>
                 </button>
               ))}
             </div>
@@ -529,7 +529,7 @@ export default function PlayersPage() {
           <DialogHeader>
             <DialogTitle>Shift Guest to Permanent Player</DialogTitle>
             <DialogDescription>
-              Converts <strong className="text-zinc-200">{promotingGuest?.fullName}</strong> (
+              Converts <strong className="text-zinc-800">{promotingGuest?.fullName}</strong> (
               {promotingGuest?.guestUid}) into a permanent registered ScoreIt player with their own login PIN and career profile.
             </DialogDescription>
           </DialogHeader>
@@ -612,7 +612,7 @@ export default function PlayersPage() {
                 <select
                   value={promoteRole}
                   onChange={(e) => setPromoteRole(e.target.value as PlayerCricketRole)}
-                  className="h-9 w-full rounded-lg border border-[#2A313E] bg-[#0B0E12] px-2 text-xs text-zinc-100"
+                  className="h-9 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2 text-xs text-zinc-900"
                 >
                   <option value="batter">Batter</option>
                   <option value="bowler">Bowler</option>
@@ -624,7 +624,7 @@ export default function PlayersPage() {
                 <select
                   value={promoteBatting}
                   onChange={(e) => setPromoteBatting(e.target.value as 'right_hand' | 'left_hand')}
-                  className="h-9 w-full rounded-lg border border-[#2A313E] bg-[#0B0E12] px-2 text-xs text-zinc-100"
+                  className="h-9 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2 text-xs text-zinc-900"
                 >
                   <option value="right_hand">Right-Hand</option>
                   <option value="left_hand">Left-Hand</option>
@@ -638,7 +638,7 @@ export default function PlayersPage() {
                   <select
                     value={promoteArm}
                     onChange={(e) => setPromoteArm(e.target.value as BowlingArm)}
-                    className="h-9 w-full rounded-lg border border-[#2A313E] bg-[#0B0E12] px-2 text-xs text-zinc-100"
+                    className="h-9 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2 text-xs text-zinc-900"
                   >
                     <option value="right_arm">Right Arm</option>
                     <option value="left_arm">Left Arm</option>
@@ -649,7 +649,7 @@ export default function PlayersPage() {
                   <select
                     value={promoteAction}
                     onChange={(e) => setPromoteAction(e.target.value as BowlingAction)}
-                    className="h-9 w-full rounded-lg border border-[#2A313E] bg-[#0B0E12] px-2 text-xs text-zinc-100"
+                    className="h-9 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2 text-xs text-zinc-900"
                   >
                     <option value="fast">Fast</option>
                     <option value="medium">Medium Pace</option>
@@ -661,7 +661,7 @@ export default function PlayersPage() {
                 </div>
               </div>
             )}
-            <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer pt-0.5">
+            <label className="flex items-center gap-2 text-xs text-zinc-700 cursor-pointer pt-0.5">
               <input
                 type="checkbox"
                 checked={promoteWk}
@@ -672,7 +672,7 @@ export default function PlayersPage() {
             </label>
 
             {promoteError && (
-              <p className="text-xs text-red-400 flex items-center gap-1.5">
+              <p className="text-xs text-red-600 flex items-center gap-1.5">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                 <span>{promoteError}</span>
               </p>

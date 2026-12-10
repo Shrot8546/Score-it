@@ -257,7 +257,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
   if (!currentInnings || !scorecard) {
     return (
       <div className="p-4 text-center space-y-3">
-        <p className="text-sm text-zinc-400">Match innings not initialized yet.</p>
+        <p className="text-sm text-zinc-500">Match innings not initialized yet.</p>
         <Button asChild>
           <Link href={`/matches/${match.id}`}>Back to Match Setup</Link>
         </Button>
@@ -421,13 +421,13 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
   };
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#090B0E] text-zinc-100">
+    <div className="min-h-dvh flex flex-col bg-white text-zinc-900">
       {/* Sticky Top Header & Live Scoreboard */}
-      <div className="sticky top-0 z-20 border-b border-[#1E242E] bg-[#0B0E13]/95 backdrop-blur-md px-3.5 pt-2.5 pb-3 space-y-2.5">
+      <div className="sticky top-0 z-20 border-b border-zinc-200 bg-white/95 backdrop-blur-md px-3.5 pt-2.5 pb-3 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <Link
             href={`/matches/${match.id}`}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-zinc-100"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-zinc-900"
           >
             <ArrowLeft className="h-4 w-4" />
             <span className="truncate max-w-[160px]">
@@ -479,15 +479,15 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
         </div>
 
         {/* Assigned Scorer Banner */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
           <span>
             Scorer:{' '}
-            <strong className="text-emerald-300">
+            <strong className="text-zinc-800">
               {scorerNames.length > 0 ? scorerNames.join(', ') : 'Admin Only'}
             </strong>
           </span>
           {!canScore && (
-            <span className="text-amber-300/90 font-medium">
+            <span className="text-zinc-500 font-medium">
               View-only mode
             </span>
           )}
@@ -497,7 +497,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
         <div className="flex items-end justify-between gap-3">
           <div>
             <div className="flex items-center gap-1.5">
-              <p className="text-xs font-semibold text-zinc-400">
+              <p className="text-xs font-semibold text-zinc-500">
                 {scorecard.battingTeam.name}
               </p>
               {currentInnings.isSuperOver && (
@@ -508,21 +508,21 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
               )}
             </div>
             <div className="flex items-baseline gap-2.5">
-              <span className="text-4xl font-extrabold tracking-tight tabular-nums text-white">
+              <span className="text-4xl font-extrabold tracking-tight tabular-nums text-black">
                 {currentInnings.totalRuns}/{currentInnings.totalWickets}
               </span>
-              <span className="text-base font-semibold tabular-nums text-zinc-300">
+              <span className="text-base font-semibold tabular-nums text-zinc-700">
                 {formatOvers(currentInnings.legalBalls)}/{effectiveMaxOvers} ov
               </span>
             </div>
           </div>
 
           <div className="text-right tabular-nums space-y-0.5">
-            <p className="text-xs text-zinc-300">
-              CRR <span className="font-bold text-white">{crr.toFixed(2)}</span>
+            <p className="text-xs text-zinc-700">
+              CRR <span className="font-bold text-black">{crr.toFixed(2)}</span>
             </p>
             {currentInnings.targetRuns !== null && (
-              <p className="text-xs text-emerald-400 font-semibold">
+              <p className="text-xs text-black font-semibold">
                 Target {currentInnings.targetRuns} • RRR {rrr !== null ? rrr.toFixed(2) : '-'}
               </p>
             )}
@@ -531,7 +531,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
 
         {/* Chase Equation / Free Hit Banner */}
         {currentInnings.targetRuns !== null && currentInnings.status === 'in_progress' && (
-          <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-200 flex items-center justify-between tabular-nums">
+          <div className="rounded-xl border border-zinc-300 bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-black flex items-center justify-between tabular-nums">
             <span>
               Need {runsNeeded} run{runsNeeded === 1 ? '' : 's'} from {ballsRemaining} ball
               {ballsRemaining === 1 ? '' : 's'}
@@ -541,25 +541,25 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
         )}
 
         {currentInnings.freeHitActive && (
-          <div className="rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-bold tracking-wide text-amber-300 flex items-center justify-between">
+          <div className="rounded-xl border border-black bg-white px-3 py-1.5 text-xs font-bold tracking-wide text-black flex items-center justify-between">
             <span>FREE HIT ACTIVE</span>
-            <span className="text-[11px] font-normal">Only Run Out allowed</span>
+            <span className="text-[11px] font-medium">Only Run Out allowed</span>
           </div>
         )}
 
         {/* Active Batters & Bowler Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <div className="rounded-xl border border-[#1E242E] bg-[#11161D] px-3 py-2 flex items-center justify-between gap-2">
+          <div className="rounded-xl border border-zinc-200 bg-white px-3 py-2 flex items-center justify-between gap-2">
             <div className="min-w-0 space-y-0.5 flex-1">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-emerald-400 truncate">
+                <span className="font-bold text-black truncate">
                   {striker?.displayName ?? 'Select Striker'} *
                 </span>
-                <span className="font-bold tabular-nums text-zinc-100 ml-2">
+                <span className="font-bold tabular-nums text-zinc-900 ml-2">
                   {strikerLine?.runs ?? 0}({strikerLine?.balls ?? 0})
                 </span>
               </div>
-              <div className="flex items-center justify-between text-xs text-zinc-400">
+              <div className="flex items-center justify-between text-xs text-zinc-500">
                 <span className="truncate">{nonStriker?.displayName ?? (effectiveRules.lastManBatting ? 'Last Man Solo' : '—')}</span>
                 {nonStriker && (
                   <span className="tabular-nums ml-2">
@@ -574,7 +574,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                   <button
                     type="button"
                     onClick={() => void swapStrike(match.id, currentInnings.id)}
-                    className="h-8 w-8 rounded-lg border border-[#28303E] bg-[#171D26] flex items-center justify-center text-zinc-300 hover:text-emerald-400 cursor-pointer"
+                    className="h-8 w-8 rounded-lg border border-zinc-200 bg-zinc-100 flex items-center justify-center text-zinc-700 hover:text-black cursor-pointer"
                     title="Swap Strike"
                     aria-label="Swap Strike"
                   >
@@ -589,7 +589,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                       setReplacementBatterId(availableNextBatters[0]?.id ?? '');
                       setChangeBatterOpen(true);
                     }}
-                    className="h-8 px-2 rounded-lg border border-[#28303E] bg-[#171D26] flex items-center gap-1 text-[11px] font-semibold text-zinc-300 hover:text-emerald-400 cursor-pointer"
+                    className="h-8 px-2 rounded-lg border border-zinc-200 bg-zinc-100 flex items-center gap-1 text-[11px] font-semibold text-zinc-700 hover:text-black cursor-pointer"
                     title="Change Batter (Not Out)"
                     aria-label="Change Batter"
                   >
@@ -611,24 +611,24 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
               'rounded-xl border px-3 py-2 flex items-center justify-between text-left transition-colors',
               canScore ? 'cursor-pointer' : 'cursor-default',
               needsBowlerSelection && canScore
-                ? 'border-amber-500/60 bg-amber-500/12'
-                : 'border-[#1E242E] bg-[#11161D] hover:border-[#2C3544]'
+                ? 'border-black bg-zinc-100'
+                : 'border-zinc-200 bg-white hover:border-zinc-300'
             )}
           >
             <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
                 {canScore && needsBowlerSelection
                   ? 'Select Next Bowler'
                   : canScore
                     ? 'Current Bowler (tap to change)'
                     : 'Current Bowler'}
               </p>
-              <p className="text-xs font-semibold text-zinc-100 truncate">
+              <p className="text-xs font-semibold text-zinc-900 truncate">
                 {currentBowler?.displayName ?? (canScore ? 'Tap to choose bowler' : 'TBD')}
               </p>
             </div>
             {bowlerLine && (
-              <span className="text-xs font-bold tabular-nums text-zinc-200 shrink-0 ml-2">
+              <span className="text-xs font-bold tabular-nums text-zinc-800 shrink-0 ml-2">
                 {bowlerLine.wickets}-{bowlerLine.runsConceded} ({bowlerLine.oversDisplay})
               </span>
             )}
@@ -637,11 +637,11 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
 
         {/* Last 6 Deliveries Strip */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 shrink-0 mr-1">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-9500 shrink-0 mr-1">
             Recent
           </span>
           {lastSixDeliveries.length === 0 ? (
-            <span className="text-xs text-zinc-500">No balls bowled yet</span>
+            <span className="text-xs text-zinc-9500">No balls bowled yet</span>
           ) : (
             lastSixDeliveries.map((d) => (
               <span
@@ -649,14 +649,14 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                 className={cn(
                   'h-7 min-w-7 px-2 rounded-full border text-xs font-bold tabular-nums inline-flex items-center justify-center shrink-0',
                   d.isWicket
-                    ? 'border-red-500/50 bg-red-500/20 text-red-300'
+                    ? 'border-red-500/50 bg-red-500/20 text-red-600'
                     : d.isBoundarySix
-                      ? 'border-emerald-400/60 bg-emerald-500/25 text-emerald-200'
+                      ? 'border-black bg-black text-white'
                       : d.isBoundaryFour
-                        ? 'border-sky-500/50 bg-sky-500/20 text-sky-200'
+                        ? 'border-zinc-400 bg-zinc-200 text-black'
                         : d.extraType
-                          ? 'border-amber-500/40 bg-amber-500/15 text-amber-200'
-                          : 'border-[#28303E] bg-[#151A22] text-zinc-200'
+                          ? 'border-zinc-300 bg-zinc-100 text-zinc-700'
+                          : 'border-zinc-200 bg-white text-zinc-800'
                 )}
               >
                 {deliveryChipLabel(d)}
@@ -669,7 +669,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
       {/* Main Middle Area: Match/Innings Status OR Action Errors */}
       <div className="flex-1 p-3.5 space-y-3 max-w-2xl w-full mx-auto">
         {actionError && (
-          <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300 flex items-center gap-2">
+          <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-600 flex items-center gap-2">
             <ShieldAlert className="h-4 w-4 shrink-0" />
             <span>{actionError}</span>
           </div>
@@ -677,9 +677,9 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
 
         {/* Match Completed Banner */}
         {match.status === 'completed' && match.result && (
-          <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4 space-y-3">
+          <div className="rounded-2xl border border-zinc-300 bg-white p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-emerald-300">
+              <div className="flex items-center gap-2 text-black">
                 <Trophy className="h-5 w-5" />
                 <span className="text-xs font-bold uppercase tracking-wider">
                   {match.result.resultType === 'tied' ? 'Match Tied / Draw' : 'Match Completed'}
@@ -689,13 +689,13 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                 <Badge variant="amber">Super Over Available</Badge>
               )}
             </div>
-            <p className="text-lg font-bold text-white">{match.result.resultSummary}</p>
+            <p className="text-lg font-bold text-black">{match.result.resultSummary}</p>
             <div className="flex flex-wrap gap-2">
               {match.result.resultType === 'tied' && canScore && (
                 <Button
                   type="button"
                   onClick={() => setSuperOverModalOpen(true)}
-                  className="flex-1 bg-amber-500 text-zinc-950 hover:bg-amber-400 font-bold"
+                  className="flex-1 font-bold"
                 >
                   <Zap className="h-4 w-4" /> Play Super Over
                 </Button>
@@ -712,12 +712,12 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
 
         {/* Start 2nd Innings Flow */}
         {needsSecondInningsStart && !canScore && (
-          <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-4 space-y-2 text-center">
+          <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-2 text-center">
             <Badge variant="amber">Innings Break</Badge>
-            <h3 className="text-base font-bold text-white">
+            <h3 className="text-base font-bold text-black">
               Target {inn1!.totalRuns + 1} • Waiting for 2nd Innings
             </h3>
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-zinc-500">
               Only the assigned scorer ({scorerNames.join(', ') || 'Admin'}) can start the 2nd innings.
             </p>
           </div>
@@ -726,21 +726,21 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
         {needsSecondInningsStart && canScore && (
           <form
             onSubmit={handleStartSecondInnings}
-            className="rounded-2xl border border-emerald-500/35 bg-[#11151B] p-4 space-y-4"
+            className="rounded-2xl border border-zinc-300 bg-white p-4 space-y-4"
           >
             <div>
               <Badge>Innings Break</Badge>
-              <h3 className="text-base font-bold text-white mt-1.5">
+              <h3 className="text-base font-bold text-black mt-1.5">
                 Start 2nd Innings • Target {inn1!.totalRuns + 1}
               </h3>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-zinc-500">
                 Select opening batters and opening bowler for the chase.
               </p>
             </div>
 
             <div className="space-y-3">
               <div>
-                <p className="text-xs font-semibold text-zinc-300 mb-1.5">Opening Striker</p>
+                <p className="text-xs font-semibold text-zinc-700 mb-1.5">Opening Striker</p>
                 <div className="grid grid-cols-2 gap-1.5">
                   {inn2BattingSquad.map((p) => (
                     <button
@@ -750,8 +750,8 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                       className={cn(
                         'rounded-xl border px-3 py-2 text-xs font-semibold text-left truncate cursor-pointer',
                         effectiveInn2Striker === p.id
-                          ? 'border-emerald-500 bg-emerald-500/15 text-emerald-200'
-                          : 'border-[#252C38] bg-[#0B0E12] text-zinc-300'
+                          ? 'border-black bg-black text-white'
+                          : 'border-zinc-200 bg-white text-zinc-700'
                       )}
                     >
                       {p.displayName}
@@ -761,7 +761,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
               </div>
 
               <div>
-                <p className="text-xs font-semibold text-zinc-300 mb-1.5">Opening Non-Striker</p>
+                <p className="text-xs font-semibold text-zinc-700 mb-1.5">Opening Non-Striker</p>
                 <div className="grid grid-cols-2 gap-1.5">
                   {inn2BattingSquad
                     .filter((p) => p.id !== effectiveInn2Striker)
@@ -773,8 +773,8 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                         className={cn(
                           'rounded-xl border px-3 py-2 text-xs font-semibold text-left truncate cursor-pointer',
                           effectiveInn2NonStriker === p.id
-                            ? 'border-emerald-500 bg-emerald-500/15 text-emerald-200'
-                            : 'border-[#252C38] bg-[#0B0E12] text-zinc-300'
+                            ? 'border-black bg-black text-white'
+                            : 'border-zinc-200 bg-white text-zinc-700'
                         )}
                       >
                         {p.displayName}
@@ -784,7 +784,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
               </div>
 
               <div>
-                <p className="text-xs font-semibold text-zinc-300 mb-1.5">Opening Bowler</p>
+                <p className="text-xs font-semibold text-zinc-700 mb-1.5">Opening Bowler</p>
                 <div className="grid grid-cols-2 gap-1.5">
                   {inn2BowlingSquad.map((p) => (
                     <button
@@ -794,8 +794,8 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                       className={cn(
                         'rounded-xl border px-3 py-2 text-xs font-semibold text-left truncate cursor-pointer',
                         effectiveInn2Bowler === p.id
-                          ? 'border-amber-500 bg-amber-500/15 text-amber-200'
-                          : 'border-[#252C38] bg-[#0B0E12] text-zinc-300'
+                          ? 'border-black bg-black text-white'
+                          : 'border-zinc-200 bg-white text-zinc-700'
                       )}
                     >
                       {p.displayName}
@@ -813,12 +813,12 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
 
         {/* Start 2nd Super Over Innings Flow */}
         {needsSecondSuperOverInnings && !canScore && latestInnings && (
-          <div className="rounded-2xl border border-amber-500/30 bg-[#11151B] p-4 space-y-2 text-center">
+          <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-2 text-center">
             <Badge variant="amber">Super Over Break</Badge>
-            <h3 className="text-base font-bold text-white">
+            <h3 className="text-base font-bold text-black">
               Target {latestInnings.totalRuns + 1} • Waiting for Super Over Chase
             </h3>
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-zinc-500">
               Only the assigned scorer ({scorerNames.join(', ') || 'Admin'}) can start the Super Over chase.
             </p>
           </div>
@@ -827,21 +827,21 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
         {needsSecondSuperOverInnings && canScore && latestInnings && (
           <form
             onSubmit={handleStartSecondSuperOver}
-            className="rounded-2xl border border-amber-500/40 bg-[#11151B] p-4 space-y-4"
+            className="rounded-2xl border border-zinc-300 bg-white p-4 space-y-4"
           >
             <div>
               <Badge variant="amber">Super Over Chase</Badge>
-              <h3 className="text-base font-bold text-white mt-1.5">
+              <h3 className="text-base font-bold text-black mt-1.5">
                 Start Super Over 2nd Innings • Target {latestInnings.totalRuns + 1}
               </h3>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-zinc-500">
                 Confirm the nominated opening batters and bowler for the chase.
               </p>
             </div>
 
             <div className="space-y-3">
               <div>
-                <p className="text-xs font-semibold text-zinc-300 mb-1.5">Opening Striker</p>
+                <p className="text-xs font-semibold text-zinc-700 mb-1.5">Opening Striker</p>
                 <div className="grid grid-cols-2 gap-1.5">
                   {so2BattingSquad.map((p) => (
                     <button
@@ -851,8 +851,8 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                       className={cn(
                         'rounded-xl border px-3 py-2 text-xs font-semibold text-left truncate cursor-pointer',
                         effectiveSo2Striker === p.id
-                          ? 'border-emerald-500 bg-emerald-500/15 text-emerald-200'
-                          : 'border-[#252C38] bg-[#0B0E12] text-zinc-300'
+                          ? 'border-black bg-black text-white'
+                          : 'border-zinc-200 bg-white text-zinc-700'
                       )}
                     >
                       {p.displayName}
@@ -862,7 +862,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
               </div>
 
               <div>
-                <p className="text-xs font-semibold text-zinc-300 mb-1.5">Opening Non-Striker</p>
+                <p className="text-xs font-semibold text-zinc-700 mb-1.5">Opening Non-Striker</p>
                 <div className="grid grid-cols-2 gap-1.5">
                   {so2BattingSquad
                     .filter((p) => p.id !== effectiveSo2Striker)
@@ -874,8 +874,8 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                         className={cn(
                           'rounded-xl border px-3 py-2 text-xs font-semibold text-left truncate cursor-pointer',
                           effectiveSo2NonStriker === p.id
-                            ? 'border-emerald-500 bg-emerald-500/15 text-emerald-200'
-                            : 'border-[#252C38] bg-[#0B0E12] text-zinc-300'
+                            ? 'border-black bg-black text-white'
+                            : 'border-zinc-200 bg-white text-zinc-700'
                         )}
                       >
                         {p.displayName}
@@ -885,7 +885,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
               </div>
 
               <div>
-                <p className="text-xs font-semibold text-zinc-300 mb-1.5">Super Over Bowler</p>
+                <p className="text-xs font-semibold text-zinc-700 mb-1.5">Super Over Bowler</p>
                 <div className="grid grid-cols-2 gap-1.5">
                   {so2BowlingSquad.map((p) => (
                     <button
@@ -895,8 +895,8 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                       className={cn(
                         'rounded-xl border px-3 py-2 text-xs font-semibold text-left truncate cursor-pointer',
                         effectiveSo2Bowler === p.id
-                          ? 'border-amber-500 bg-amber-500/15 text-amber-200'
-                          : 'border-[#252C38] bg-[#0B0E12] text-zinc-300'
+                          ? 'border-black bg-black text-white'
+                          : 'border-zinc-200 bg-white text-zinc-700'
                       )}
                     >
                       {p.displayName}
@@ -914,14 +914,14 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
 
         {/* Active Rule Quick Hint */}
         {currentInnings.status === 'in_progress' && (
-          <div className="rounded-xl border border-[#1E242E] bg-[#10141A] px-3 py-2 text-[11px] text-zinc-400 flex flex-wrap items-center justify-between gap-2">
+          <div className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[11px] text-zinc-500 flex flex-wrap items-center justify-between gap-2">
             <span>
-              Next Wide: <strong className="text-amber-300">+{nextWidePenalty}</strong>
+              Next Wide: <strong className="text-zinc-800">+{nextWidePenalty}</strong>
               {currentInnings.consecutiveWides > 0 &&
                 ` (${currentInnings.consecutiveWides} consecutive)`}
             </span>
             <span>
-              NB: <strong className="text-zinc-200">+{match.rules.noBallPenaltyRuns}</strong>
+              NB: <strong className="text-zinc-800">+{match.rules.noBallPenaltyRuns}</strong>
               {match.rules.noBallFreeHitAwarded ? ' + FH' : ''}
             </span>
             {match.rules.powerplayOvers &&
@@ -940,16 +940,16 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
 
         {/* Ball-by-Ball Log Preview (Current Over) */}
         {innDeliveries.length > 0 && (
-          <div className="rounded-2xl border border-[#1E242E] bg-[#11151B] p-3 space-y-2">
+          <div className="rounded-2xl border border-zinc-200 bg-white p-3 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
                 Latest Deliveries
               </span>
               {canScore && lastDelivery && (
                 <button
                   type="button"
                   onClick={openEditLastDelivery}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 hover:text-emerald-300 cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-700 hover:text-black cursor-pointer"
                 >
                   <Edit3 className="h-3 w-3" /> Edit Last Ball
                 </button>
@@ -969,28 +969,28 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                   return (
                     <div
                       key={d.id}
-                      className="flex items-center justify-between text-xs rounded-xl bg-[#0B0E12] border border-[#1C222C] px-3 py-2"
+                      className="flex items-center justify-between text-xs rounded-xl bg-zinc-50 border border-zinc-200 px-3 py-2"
                     >
                       <div className="min-w-0 pr-2">
-                        <span className="font-mono text-[11px] text-zinc-500 mr-2">
+                        <span className="font-mono text-[11px] text-zinc-9500 mr-2">
                           {d.overNumber}.{d.ballNumber}
                         </span>
-                        <span className="text-zinc-200 font-medium">
+                        <span className="text-zinc-800 font-medium">
                           {bw} to {st}
                         </span>
                         {shotLabel && (
-                          <span className="text-zinc-400"> • {shotLabel}</span>
+                          <span className="text-zinc-500"> • {shotLabel}</span>
                         )}
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="font-bold tabular-nums text-emerald-300">
+                        <span className="font-bold tabular-nums text-black">
                           {deliveryChipLabel(d)} ({d.totalRuns})
                         </span>
                         {canScore && (
                           <button
                             type="button"
                             onClick={() => setEditingTarget(d)}
-                            className="text-zinc-400 hover:text-emerald-300 p-1 cursor-pointer"
+                            className="text-zinc-500 hover:text-black p-1 cursor-pointer"
                             title="Edit this delivery"
                             aria-label={`Edit delivery ${d.overNumber}.${d.ballNumber}`}
                           >
@@ -1008,15 +1008,15 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
 
       {/* Bottom One-Handed Scoring Keypad (Admin / Assigned Scorer Only) or Spectator Bar */}
       {currentInnings.status === 'in_progress' && !canScore && (
-        <div className="sticky bottom-0 z-20 border-t border-[#1E242E] bg-[#0B0E13]/98 backdrop-blur-md p-3 pb-safe">
+        <div className="sticky bottom-0 z-20 border-t border-zinc-200 bg-white/98 backdrop-blur-md p-3 pb-safe">
           <div className="max-w-2xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="flex items-start gap-2 text-xs">
-              <Eye className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
+              <Eye className="h-4 w-4 text-zinc-700 shrink-0 mt-0.5" />
               <div>
-                <p className="font-bold text-white">Spectator View Only</p>
-                <p className="text-[11px] text-zinc-400">
+                <p className="font-bold text-black">Spectator View Only</p>
+                <p className="text-[11px] text-zinc-500">
                   Scoring locked. Scorer:{' '}
-                  <span className="text-emerald-300 font-semibold">
+                  <span className="text-zinc-800 font-semibold">
                     {scorerNames.length > 0 ? scorerNames.join(', ') : 'Admin Only'}
                   </span>
                 </p>
@@ -1035,7 +1035,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
       )}
 
       {currentInnings.status === 'in_progress' && canScore && (
-        <div className="sticky bottom-0 z-20 border-t border-[#1E242E] bg-[#0B0E13]/98 backdrop-blur-md p-3 pb-safe">
+        <div className="sticky bottom-0 z-20 border-t border-zinc-200 bg-white/98 backdrop-blur-md p-3 pb-safe">
           <div className="max-w-2xl mx-auto space-y-2">
             {/* Primary Runs Grid */}
             <div className="grid grid-cols-3 gap-2">
@@ -1047,11 +1047,11 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                   onClick={() => handleRunTap(runs)}
                   className={cn(
                     'h-14 rounded-2xl border text-xl font-extrabold tabular-nums transition-transform active:scale-95 disabled:opacity-50 cursor-pointer',
-                    runs === 4
-                      ? 'border-sky-500/50 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25'
-                      : runs === 6
-                        ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
-                        : 'border-[#272E3B] bg-[#141922] text-zinc-100 hover:bg-[#1B222E]'
+                    runs === 6
+                      ? 'border-black bg-black text-white hover:bg-zinc-200'
+                      : runs === 4
+                        ? 'border-zinc-500 bg-zinc-200 text-black hover:bg-zinc-700'
+                        : 'border-zinc-200 bg-white text-zinc-900 hover:bg-zinc-100'
                   )}
                 >
                   {runs}
@@ -1067,7 +1067,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                 onClick={() =>
                   needsBowlerSelection ? setBowlerPickerOpen(true) : setExtraSheet('wide')
                 }
-                className="h-12 rounded-xl border border-amber-500/40 bg-amber-500/12 text-xs font-bold text-amber-200 active:scale-95 cursor-pointer"
+                className="h-12 rounded-xl border border-zinc-300 bg-zinc-100 text-xs font-bold text-zinc-900 active:scale-95 cursor-pointer"
               >
                 Wide
               </button>
@@ -1077,7 +1077,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                 onClick={() =>
                   needsBowlerSelection ? setBowlerPickerOpen(true) : setExtraSheet('no_ball')
                 }
-                className="h-12 rounded-xl border border-amber-500/40 bg-amber-500/12 text-xs font-bold text-amber-200 active:scale-95 cursor-pointer"
+                className="h-12 rounded-xl border border-zinc-300 bg-zinc-100 text-xs font-bold text-zinc-900 active:scale-95 cursor-pointer"
               >
                 No-Ball
               </button>
@@ -1087,7 +1087,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                 onClick={() =>
                   needsBowlerSelection ? setBowlerPickerOpen(true) : setExtraSheet('bye')
                 }
-                className="h-12 rounded-xl border border-[#293140] bg-[#151A22] text-xs font-bold text-zinc-200 disabled:opacity-35 active:scale-95 cursor-pointer"
+                className="h-12 rounded-xl border border-zinc-200 bg-white text-xs font-bold text-zinc-800 disabled:opacity-35 active:scale-95 cursor-pointer"
               >
                 Bye
               </button>
@@ -1097,7 +1097,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                 onClick={() =>
                   needsBowlerSelection ? setBowlerPickerOpen(true) : setExtraSheet('leg_bye')
                 }
-                className="h-12 rounded-xl border border-[#293140] bg-[#151A22] text-xs font-bold text-zinc-200 disabled:opacity-35 active:scale-95 cursor-pointer"
+                className="h-12 rounded-xl border border-zinc-200 bg-white text-xs font-bold text-zinc-800 disabled:opacity-35 active:scale-95 cursor-pointer"
               >
                 Leg Bye
               </button>
@@ -1107,7 +1107,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                 onClick={() =>
                   needsBowlerSelection ? setBowlerPickerOpen(true) : setWicketModalOpen(true)
                 }
-                className="h-12 rounded-xl border border-red-500/50 bg-red-500/20 text-xs font-extrabold text-red-200 active:scale-95 cursor-pointer"
+                className="h-12 rounded-xl border border-red-500/50 bg-red-500/20 text-xs font-extrabold text-red-700 active:scale-95 cursor-pointer"
               >
                 Wicket
               </button>
@@ -1251,7 +1251,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
               </Button>
               {match.rules.noBallBatterCanScoreOffBat && (
                 <div>
-                  <p className="text-[11px] text-zinc-400 mb-1.5">Runs scored off the bat:</p>
+                  <p className="text-[11px] text-zinc-500 mb-1.5">Runs scored off the bat:</p>
                   <div className="grid grid-cols-5 gap-1.5">
                     {[1, 2, 3, 4, 6].map((r) => (
                       <Button
@@ -1361,12 +1361,12 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                   className={cn(
                     'w-full flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-sm font-semibold cursor-pointer',
                     bw.id === currentInnings.currentBowlerId
-                      ? 'border-emerald-500 bg-emerald-500/15 text-emerald-200'
-                      : 'border-[#252C38] bg-[#0B0E12] text-zinc-100 hover:bg-[#151A22]'
+                      ? 'border-black bg-black text-white'
+                      : 'border-zinc-200 bg-white text-zinc-900 hover:bg-zinc-100'
                   )}
                 >
                   <span>{bw.displayName}</span>
-                  <span className="text-xs tabular-nums text-zinc-400">
+                  <span className="text-xs tabular-nums text-zinc-500">
                     {bwStats ? `${bwStats.oversDisplay} ov • ${bwStats.wickets}-${bwStats.runsConceded}` : '0.0 ov'}
                   </span>
                 </button>
@@ -1432,17 +1432,17 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
             </div>
           ) : (
             <div className="space-y-3 mt-2">
-              <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 space-y-2 text-xs">
-                <p className="font-bold text-amber-200">
+              <div className="rounded-xl border border-zinc-300 bg-white p-3 space-y-2 text-xs">
+                <p className="font-bold text-black">
                   Confirm Rule Changes (Effective Inn {currentInnings.inningsNumber},{' '}
                   {formatOvers(currentInnings.legalBalls)} ov)
                 </p>
-                <ul className="space-y-1 text-zinc-200">
+                <ul className="space-y-1 text-zinc-800">
                   {pendingRuleDiffs.map((d) => (
                     <li key={d.field}>
                       <strong>{d.label}:</strong>{' '}
-                      <span className="text-zinc-400">{d.previousValue}</span> →{' '}
-                      <span className="text-emerald-300 font-semibold">{d.newValue}</span>
+                      <span className="text-zinc-500">{d.previousValue}</span> →{' '}
+                      <span className="text-black font-semibold">{d.newValue}</span>
                     </li>
                   ))}
                 </ul>
@@ -1572,7 +1572,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
           </DialogHeader>
           <div className="space-y-4 pt-1">
             <div>
-              <Label className="text-xs font-semibold text-zinc-300">Batter Leaving Crease</Label>
+              <Label className="text-xs font-semibold text-zinc-700">Batter Leaving Crease</Label>
               <div className="grid grid-cols-2 gap-2 mt-1.5">
                 <button
                   type="button"
@@ -1581,11 +1581,11 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                   className={cn(
                     'rounded-xl border px-3 py-2 text-left text-xs font-semibold cursor-pointer',
                     changeSlot === 'striker'
-                      ? 'border-emerald-500 bg-emerald-500/15 text-emerald-200'
-                      : 'border-[#252C38] bg-[#0B0E12] text-zinc-300'
+                      ? 'border-black bg-black text-white'
+                      : 'border-zinc-200 bg-white text-zinc-700'
                   )}
                 >
-                  <p className="text-[10px] text-zinc-400">Striker</p>
+                  <p className="text-[10px] text-zinc-500">Striker</p>
                   <p className="truncate">{striker?.displayName ?? 'None'}</p>
                 </button>
                 <button
@@ -1595,18 +1595,18 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                   className={cn(
                     'rounded-xl border px-3 py-2 text-left text-xs font-semibold cursor-pointer disabled:opacity-40',
                     changeSlot === 'non_striker'
-                      ? 'border-emerald-500 bg-emerald-500/15 text-emerald-200'
-                      : 'border-[#252C38] bg-[#0B0E12] text-zinc-300'
+                      ? 'border-black bg-black text-white'
+                      : 'border-zinc-200 bg-white text-zinc-700'
                   )}
                 >
-                  <p className="text-[10px] text-zinc-400">Non-Striker</p>
+                  <p className="text-[10px] text-zinc-500">Non-Striker</p>
                   <p className="truncate">{nonStriker?.displayName ?? 'None'}</p>
                 </button>
               </div>
             </div>
 
             <div>
-              <Label className="text-xs font-semibold text-zinc-300">Incoming Batter</Label>
+              <Label className="text-xs font-semibold text-zinc-700">Incoming Batter</Label>
               <div className="space-y-1.5 mt-1.5 max-h-56 overflow-y-auto">
                 {availableNextBatters.map((tp) => {
                   const prevLine = scorecard.batters.find((b) => b.teamPlayerId === tp.id);
@@ -1618,12 +1618,12 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                       className={cn(
                         'w-full flex items-center justify-between rounded-xl border px-3 py-2 text-left text-xs font-semibold cursor-pointer',
                         replacementBatterId === tp.id
-                          ? 'border-emerald-500 bg-emerald-500/15 text-emerald-200'
-                          : 'border-[#252C38] bg-[#0B0E12] text-zinc-200 hover:bg-[#151A22]'
+                          ? 'border-black bg-black text-white'
+                          : 'border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-100'
                       )}
                     >
                       <span>{tp.displayName}</span>
-                      <span className="text-[11px] text-zinc-400">
+                      <span className="text-[11px] text-zinc-500">
                         {prevLine
                           ? `Returning • ${prevLine.runs}(${prevLine.balls})`
                           : 'Yet to bat'}

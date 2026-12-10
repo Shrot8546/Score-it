@@ -4,16 +4,16 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 disabled:pointer-events-none disabled:opacity-45 active:scale-[0.98] cursor-pointer select-none',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/40 disabled:pointer-events-none disabled:opacity-45 active:scale-[0.98] cursor-pointer select-none',
   {
     variants: {
       variant: {
-        default: 'bg-emerald-500 text-zinc-950 hover:bg-emerald-400',
-        secondary: 'bg-[#1A1F28] text-zinc-100 border border-[#2A313E] hover:bg-[#232A36]',
-        outline: 'border border-[#2A313E] bg-transparent text-zinc-100 hover:bg-[#161A21]',
-        ghost: 'text-zinc-300 hover:bg-[#161A21] hover:text-white',
-        destructive: 'bg-red-500/90 text-white hover:bg-red-500',
-        amber: 'bg-amber-500/15 text-amber-300 border border-amber-500/35 hover:bg-amber-500/25',
+        default: 'bg-black text-white hover:bg-zinc-800',
+        secondary: 'bg-zinc-100 text-zinc-900 border border-zinc-200 hover:bg-zinc-200',
+        outline: 'border border-zinc-300 bg-white text-zinc-900 hover:bg-zinc-100',
+        ghost: 'text-zinc-700 hover:bg-zinc-100 hover:text-black',
+        destructive: 'bg-red-600 text-white hover:bg-red-500',
+        amber: 'bg-zinc-200 text-zinc-900 border border-zinc-300 hover:bg-zinc-300',
       },
       size: {
         default: 'h-11 px-4 py-2',

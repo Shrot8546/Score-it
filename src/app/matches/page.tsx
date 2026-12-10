@@ -38,8 +38,8 @@ export default function MatchesPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-extrabold text-white">Matches</h1>
-          <p className="text-xs text-zinc-400">Live games, setup drafts, and Sunday history</p>
+          <h1 className="text-xl font-extrabold text-black">Matches</h1>
+          <p className="text-xs text-zinc-500">Live games, setup drafts, and Sunday history</p>
         </div>
         {isAdmin && (
           <Button asChild size="sm">
@@ -51,7 +51,7 @@ export default function MatchesPage() {
       </div>
 
       {/* Filter Pills */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-[#222834] bg-[#11151B] p-1">
+      <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-zinc-200 bg-white p-1">
         {(
           [
             { id: 'all', label: 'All' },
@@ -66,8 +66,8 @@ export default function MatchesPage() {
             className={cn(
               'h-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer',
               filter === tab.id
-                ? 'bg-[#1D232E] text-emerald-400'
-                : 'text-zinc-400 hover:text-zinc-200'
+                ? 'bg-black text-white'
+                : 'text-zinc-500 hover:text-zinc-800'
             )}
           >
             {tab.label}
@@ -76,11 +76,11 @@ export default function MatchesPage() {
       </div>
 
       {!isReady ? (
-        <div className="h-32 rounded-2xl bg-[#11151B] animate-pulse" />
+        <div className="h-32 rounded-2xl bg-white border border-zinc-200 animate-pulse" />
       ) : matches.length === 0 ? (
-        <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-8 text-center space-y-3">
+        <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center space-y-3">
           <Trophy className="h-8 w-8 text-zinc-600 mx-auto" />
-          <p className="text-sm font-semibold text-zinc-200">No matches in this view</p>
+          <p className="text-sm font-semibold text-zinc-800">No matches in this view</p>
           {isAdmin && (
             <Button asChild size="sm">
               <Link href="/matches/new">Create Sunday Match</Link>
@@ -96,10 +96,10 @@ export default function MatchesPage() {
             return (
               <div
                 key={m.id}
-                className="rounded-2xl border border-[#222834] bg-[#11151B] p-4 space-y-3"
+                className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-3"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs text-zinc-400">
+                  <div className="flex items-center gap-2 text-xs text-zinc-500">
                     <Calendar className="h-3.5 w-3.5" />
                     <span>{formatShortDate(m.completedAt ?? m.createdAt)}</span>
                     <span>•</span>
@@ -127,7 +127,7 @@ export default function MatchesPage() {
                       <button
                         type="button"
                         onClick={() => setDeletingMatch(m)}
-                        className="h-7 w-7 rounded-lg flex items-center justify-center text-red-400 hover:bg-red-500/10 hover:text-red-300 cursor-pointer"
+                        className="h-7 w-7 rounded-lg flex items-center justify-center text-red-600 hover:bg-red-500/10 hover:text-red-600 cursor-pointer"
                         title="Delete Match"
                         aria-label={`Delete ${m.matchName || 'Match'}`}
                       >
@@ -138,26 +138,26 @@ export default function MatchesPage() {
                 </div>
 
                 <div>
-                  <h2 className="text-sm font-bold text-white">
+                  <h2 className="text-sm font-bold text-black">
                     {m.matchName || `${m.teams[0]?.name} vs ${m.teams[1]?.name}`}
                   </h2>
-                  <p className="text-xs text-zinc-400 mt-0.5">
+                  <p className="text-xs text-zinc-500 mt-0.5">
                     {m.teams[0]?.name} vs {m.teams[1]?.name}
                     {guestCount > 0 ? ` • ${guestCount} guest` : ''}
                   </p>
-                  <p className="text-[11px] text-emerald-300/90 mt-1">
+                  <p className="text-[11px] text-zinc-500 mt-1">
                     Scorer: {scorerNames.length > 0 ? scorerNames.join(', ') : 'Admin Only'}
                   </p>
                 </div>
 
                 {m.innings.length > 0 && (
-                  <div className="space-y-1 rounded-xl bg-[#0B0E12] border border-[#1E242E] p-2.5">
+                  <div className="space-y-1 rounded-xl bg-white border border-zinc-200 p-2.5">
                     {m.innings.map((inn) => {
                       const t = m.teams.find((x) => x.id === inn.battingTeamId);
                       return (
                         <div key={inn.id} className="flex justify-between text-xs">
-                          <span className="text-zinc-300 font-medium">{t?.name}</span>
-                          <span className="font-bold tabular-nums text-zinc-100">
+                          <span className="text-zinc-700 font-medium">{t?.name}</span>
+                          <span className="font-bold tabular-nums text-zinc-900">
                             {inn.totalRuns}/{inn.totalWickets} ({formatOvers(inn.legalBalls)})
                           </span>
                         </div>
@@ -167,7 +167,7 @@ export default function MatchesPage() {
                 )}
 
                 {m.result && (
-                  <p className="text-xs font-semibold text-emerald-400">
+                  <p className="text-xs font-semibold text-black">
                     {m.result.resultSummary}
                   </p>
                 )}

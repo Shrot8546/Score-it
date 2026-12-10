@@ -90,11 +90,11 @@ export function CricketStyleEditor({ player }: { player: RegisteredPlayer }) {
   };
 
   return (
-    <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-4 space-y-4">
+    <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Shield className="h-4 w-4 text-emerald-400" />
-          <h3 className="text-sm font-bold text-white">Cricket Playing Profile</h3>
+          <Shield className="h-4 w-4 text-black" />
+          <h3 className="text-sm font-bold text-black">Cricket Playing Profile</h3>
         </div>
         <Button size="sm" disabled={saving} onClick={() => void handleSave()}>
           {saving ? 'Saving...' : 'Save Styles'}
@@ -103,7 +103,7 @@ export function CricketStyleEditor({ player }: { player: RegisteredPlayer }) {
 
       {/* Role: Batter / Bowler / All-Rounder */}
       <div className="space-y-1.5">
-        <p className="text-xs font-semibold text-zinc-300">Primary Role</p>
+        <p className="text-xs font-semibold text-zinc-700">Primary Role</p>
         <div className="grid grid-cols-3 gap-1.5">
           {ROLE_OPTIONS.map((r) => (
             <button
@@ -113,8 +113,8 @@ export function CricketStyleEditor({ player }: { player: RegisteredPlayer }) {
               className={cn(
                 'h-9 rounded-xl border text-xs font-semibold cursor-pointer',
                 playerRole === r.id
-                  ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                  : 'border-[#252C38] bg-[#0B0E12] text-zinc-300'
+                  ? 'border-black bg-black text-white'
+                  : 'border-zinc-200 bg-white text-zinc-700'
               )}
             >
               {r.label}
@@ -125,7 +125,7 @@ export function CricketStyleEditor({ player }: { player: RegisteredPlayer }) {
 
       {/* Batting Style */}
       <div className="space-y-1.5">
-        <p className="text-xs font-semibold text-zinc-300">Batting Style</p>
+        <p className="text-xs font-semibold text-zinc-700">Batting Style</p>
         <div className="grid grid-cols-2 gap-1.5">
           {(
             [
@@ -140,8 +140,8 @@ export function CricketStyleEditor({ player }: { player: RegisteredPlayer }) {
               className={cn(
                 'h-9 rounded-xl border text-xs font-semibold cursor-pointer',
                 battingStyle === b.id
-                  ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                  : 'border-[#252C38] bg-[#0B0E12] text-zinc-300'
+                  ? 'border-black bg-black text-white'
+                  : 'border-zinc-200 bg-white text-zinc-700'
               )}
             >
               {b.label}
@@ -152,9 +152,9 @@ export function CricketStyleEditor({ player }: { player: RegisteredPlayer }) {
 
       {/* Bowling Arm & Action (if Bowler or All-Rounder) */}
       {canBowl && (
-        <div className="space-y-3 pt-1 border-t border-[#1E242E]">
+        <div className="space-y-3 pt-1 border-t border-zinc-200">
           <div className="space-y-1.5">
-            <p className="text-xs font-semibold text-zinc-300">Bowling Arm</p>
+            <p className="text-xs font-semibold text-zinc-700">Bowling Arm</p>
             <div className="grid grid-cols-2 gap-1.5">
               {(
                 [
@@ -169,8 +169,8 @@ export function CricketStyleEditor({ player }: { player: RegisteredPlayer }) {
                   className={cn(
                     'h-9 rounded-xl border text-xs font-semibold cursor-pointer',
                     bowlingArm === a.id
-                      ? 'border-sky-500 bg-sky-500/15 text-sky-200'
-                      : 'border-[#252C38] bg-[#0B0E12] text-zinc-300'
+                      ? 'border-black bg-black text-white'
+                      : 'border-zinc-200 bg-white text-zinc-700'
                   )}
                 >
                   {a.label}
@@ -180,7 +180,7 @@ export function CricketStyleEditor({ player }: { player: RegisteredPlayer }) {
           </div>
 
           <div className="space-y-1.5">
-            <p className="text-xs font-semibold text-zinc-300">Bowling Action / Type</p>
+            <p className="text-xs font-semibold text-zinc-700">Bowling Action / Type</p>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
               {ACTION_OPTIONS.map((act) => (
                 <button
@@ -190,8 +190,8 @@ export function CricketStyleEditor({ player }: { player: RegisteredPlayer }) {
                   className={cn(
                     'h-9 rounded-xl border px-2 text-xs font-semibold truncate cursor-pointer',
                     bowlingAction === act.id
-                      ? 'border-sky-500 bg-sky-500/15 text-sky-200'
-                      : 'border-[#252C38] bg-[#0B0E12] text-zinc-300'
+                      ? 'border-black bg-black text-white'
+                      : 'border-zinc-200 bg-white text-zinc-700'
                   )}
                 >
                   {act.label}
@@ -203,20 +203,20 @@ export function CricketStyleEditor({ player }: { player: RegisteredPlayer }) {
       )}
 
       {/* Wicketkeeper Toggle */}
-      <div className="flex items-center justify-between rounded-xl border border-[#1E242E] bg-[#0B0E12] px-3 py-2.5">
+      <div className="flex items-center justify-between rounded-xl border border-zinc-200 bg-white px-3 py-2.5">
         <div>
-          <p className="text-xs font-semibold text-white">Wicketkeeper</p>
-          <p className="text-[11px] text-zinc-400">Can keep wickets behind the stumps</p>
+          <p className="text-xs font-semibold text-black">Wicketkeeper</p>
+          <p className="text-[11px] text-zinc-500">Can keep wickets behind the stumps</p>
         </div>
         <Switch checked={isWicketkeeper} onCheckedChange={setIsWicketkeeper} />
       </div>
 
       {savedMsg && (
-        <p className="text-xs text-emerald-300 flex items-center gap-1.5">
+        <p className="text-xs text-zinc-800 flex items-center gap-1.5">
           <CheckCircle2 className="h-3.5 w-3.5" /> {savedMsg}
         </p>
       )}
-      {errorMsg && <p className="text-xs text-red-400">{errorMsg}</p>}
+      {errorMsg && <p className="text-xs text-red-600">{errorMsg}</p>}
     </div>
   );
 }

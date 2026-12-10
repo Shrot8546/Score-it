@@ -155,8 +155,8 @@ function EditDeliveryForm({
               className={cn(
                 'h-9 rounded-xl border text-xs font-semibold cursor-pointer',
                 extraType === opt.id
-                  ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                  : 'border-[#252C38] bg-[#0B0E12] text-zinc-300'
+                  ? 'border-black bg-black text-white'
+                  : 'border-zinc-200 bg-white text-zinc-700'
               )}
             >
               {opt.label}
@@ -178,8 +178,8 @@ function EditDeliveryForm({
                 className={cn(
                   'h-9 rounded-xl border text-xs font-bold tabular-nums cursor-pointer',
                   batterRuns === r
-                    ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                    : 'border-[#252C38] bg-[#0B0E12] text-zinc-300'
+                    ? 'border-black bg-black text-white'
+                    : 'border-zinc-200 bg-white text-zinc-700'
                 )}
               >
                 {r}
@@ -204,8 +204,8 @@ function EditDeliveryForm({
                 className={cn(
                   'h-9 rounded-xl border text-xs font-bold tabular-nums cursor-pointer',
                   runningRuns === r
-                    ? 'border-amber-500 bg-amber-500/15 text-amber-200'
-                    : 'border-[#252C38] bg-[#0B0E12] text-zinc-300'
+                    ? 'border-black bg-black text-white'
+                    : 'border-zinc-200 bg-white text-zinc-700'
                 )}
               >
                 {r}
@@ -224,7 +224,7 @@ function EditDeliveryForm({
           id="edit-bowler"
           value={bowlerId}
           onChange={(e) => setBowlerId(e.target.value)}
-          className="h-10 w-full rounded-xl border border-[#272E3B] bg-[#0B0E12] px-3 text-xs text-zinc-100"
+          className="h-10 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-xs text-zinc-900"
         >
           {bowlingSquad.map((b) => (
             <option key={b.id} value={b.id}>
@@ -247,8 +247,8 @@ function EditDeliveryForm({
                 className={cn(
                   'rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer',
                   shotDirection === sd.id
-                    ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                    : 'border-[#252C38] bg-[#0B0E12] text-zinc-400'
+                    ? 'border-black bg-black text-white'
+                    : 'border-zinc-200 bg-white text-zinc-500'
                 )}
               >
                 {sd.label}
@@ -260,8 +260,8 @@ function EditDeliveryForm({
               className={cn(
                 'rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer',
                 shotDirection === 'skip' || shotDirection === null
-                  ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                  : 'border-[#252C38] bg-[#0B0E12] text-zinc-400'
+                  ? 'border-black bg-black text-white'
+                  : 'border-zinc-200 bg-white text-zinc-500'
               )}
             >
               Skip / Unknown
@@ -271,21 +271,21 @@ function EditDeliveryForm({
       )}
 
       {/* Wicket Toggle & Details */}
-      <div className="rounded-xl border border-[#222834] bg-[#0B0E12] p-3 space-y-2.5">
+      <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 space-y-2.5">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold text-zinc-200">Wicket fell on this ball</span>
+          <span className="text-xs font-semibold text-zinc-800">Wicket fell on this ball</span>
           <Switch checked={isWicket} onCheckedChange={setIsWicket} />
         </div>
 
         {isWicket && (
-          <div className="space-y-2 pt-1 border-t border-[#1D232D]">
+          <div className="space-y-2 pt-1 border-t border-zinc-200">
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <Label className="block mb-1 text-[11px]">Dismissal</Label>
                 <select
                   value={dismissalType}
                   onChange={(e) => setDismissalType(e.target.value as DismissalType)}
-                  className="h-9 w-full rounded-lg border border-[#272E3B] bg-[#131820] px-2 text-xs text-zinc-100"
+                  className="h-9 w-full rounded-lg border border-zinc-200 bg-zinc-100 px-2 text-xs text-zinc-900"
                 >
                   {DISMISSAL_OPTIONS.map((d) => (
                     <option key={d.id} value={d.id}>
@@ -299,7 +299,7 @@ function EditDeliveryForm({
                 <select
                   value={dismissedId}
                   onChange={(e) => setDismissedId(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-[#272E3B] bg-[#131820] px-2 text-xs text-zinc-100"
+                  className="h-9 w-full rounded-lg border border-zinc-200 bg-zinc-100 px-2 text-xs text-zinc-900"
                 >
                   {battingSquad.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -316,7 +316,7 @@ function EditDeliveryForm({
                 <select
                   value={fielderId}
                   onChange={(e) => setFielderId(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-[#272E3B] bg-[#131820] px-2 text-xs text-zinc-100"
+                  className="h-9 w-full rounded-lg border border-zinc-200 bg-zinc-100 px-2 text-xs text-zinc-900"
                 >
                   <option value="">None</option>
                   {bowlingSquad.map((p) => (
@@ -331,7 +331,7 @@ function EditDeliveryForm({
                 <select
                   value={newBatterId}
                   onChange={(e) => setNewBatterId(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-[#272E3B] bg-[#131820] px-2 text-xs text-zinc-100"
+                  className="h-9 w-full rounded-lg border border-zinc-200 bg-zinc-100 px-2 text-xs text-zinc-900"
                 >
                   <option value="">None / All out</option>
                   {battingSquad
@@ -347,7 +347,7 @@ function EditDeliveryForm({
 
             {dismissalType === 'run_out' && (
               <div className="flex items-center justify-between pt-1">
-                <span className="text-[11px] text-zinc-300">Crossed before dismissal</span>
+                <span className="text-[11px] text-zinc-700">Crossed before dismissal</span>
                 <Switch checked={crossed} onCheckedChange={setCrossed} />
               </div>
             )}

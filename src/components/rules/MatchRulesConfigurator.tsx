@@ -37,10 +37,10 @@ function RuleSwitchRow({
   onCheckedChange: (val: boolean) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 py-2.5 border-b border-[#1B2029] last:border-b-0">
+    <div className="flex items-center justify-between gap-3 py-2.5 border-b border-zinc-200 last:border-b-0">
       <div className="min-w-0">
-        <p className="text-sm font-medium text-zinc-100">{label}</p>
-        {hint && <p className="text-[11px] text-zinc-400 mt-0.5">{hint}</p>}
+        <p className="text-sm font-medium text-zinc-900">{label}</p>
+        {hint && <p className="text-[11px] text-zinc-500 mt-0.5">{hint}</p>}
       </div>
       <Switch checked={checked} onCheckedChange={onCheckedChange} />
     </div>
@@ -105,31 +105,31 @@ export function MatchRulesConfigurator({
   return (
     <div className="space-y-3">
       {/* A. No-Ball Rules */}
-      <div className="rounded-2xl border border-[#222834] bg-[#11151B] overflow-hidden">
+      <div className="rounded-2xl border border-zinc-200 bg-white overflow-hidden">
         <button
           type="button"
           onClick={() => toggleSection('no_ball')}
-          className="w-full flex items-center justify-between px-4 py-3.5 text-left hover:bg-[#161B23] transition-colors cursor-pointer"
+          className="w-full flex items-center justify-between px-4 py-3.5 text-left hover:bg-zinc-100 transition-colors cursor-pointer"
         >
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+              <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
                 Section A
               </span>
               <Badge variant="secondary">+{rules.noBallPenaltyRuns} NB</Badge>
               {rules.noBallFreeHitAwarded && <Badge>Free Hit</Badge>}
             </div>
-            <h3 className="text-sm font-semibold text-zinc-100 mt-0.5">No-Ball Rules</h3>
+            <h3 className="text-sm font-semibold text-zinc-900 mt-0.5">No-Ball Rules</h3>
           </div>
           {openSection === 'no_ball' ? (
-            <ChevronUp className="h-4 w-4 text-zinc-400" />
+            <ChevronUp className="h-4 w-4 text-zinc-500" />
           ) : (
-            <ChevronDown className="h-4 w-4 text-zinc-400" />
+            <ChevronDown className="h-4 w-4 text-zinc-500" />
           )}
         </button>
 
         {openSection === 'no_ball' && (
-          <div className="px-4 pb-4 pt-1 border-t border-[#1D222B] space-y-3">
+          <div className="px-4 pb-4 pt-1 border-t border-zinc-200 space-y-3">
             <div>
               <Label className="block mb-2">No-ball penalty runs</Label>
               <div className="grid grid-cols-3 gap-2">
@@ -141,8 +141,8 @@ export function MatchRulesConfigurator({
                     className={cn(
                       'h-10 rounded-xl border text-sm font-semibold transition-colors cursor-pointer',
                       rules.noBallPenaltyRuns === val
-                        ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                        : 'border-[#272E3B] bg-[#0B0E12] text-zinc-300'
+                        ? 'border-black bg-black text-white'
+                        : 'border-zinc-200 bg-white text-zinc-700'
                     )}
                   >
                     +{val} Run{val > 1 ? 's' : ''}
@@ -201,15 +201,15 @@ export function MatchRulesConfigurator({
       </div>
 
       {/* B. Wide Rules */}
-      <div className="rounded-2xl border border-[#222834] bg-[#11151B] overflow-hidden">
+      <div className="rounded-2xl border border-zinc-200 bg-white overflow-hidden">
         <button
           type="button"
           onClick={() => toggleSection('wide')}
-          className="w-full flex items-center justify-between px-4 py-3.5 text-left hover:bg-[#161B23] transition-colors cursor-pointer"
+          className="w-full flex items-center justify-between px-4 py-3.5 text-left hover:bg-zinc-100 transition-colors cursor-pointer"
         >
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-amber-400">
+              <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
                 Section B
               </span>
               <Badge variant="amber">
@@ -222,19 +222,19 @@ export function MatchRulesConfigurator({
                       : `Seq: ${rules.wideConsecutiveSequence.join('-')}`}
               </Badge>
             </div>
-            <h3 className="text-sm font-semibold text-zinc-100 mt-0.5">
+            <h3 className="text-sm font-semibold text-zinc-900 mt-0.5">
               Wide & Consecutive-Wide Rules
             </h3>
           </div>
           {openSection === 'wide' ? (
-            <ChevronUp className="h-4 w-4 text-zinc-400" />
+            <ChevronUp className="h-4 w-4 text-zinc-500" />
           ) : (
-            <ChevronDown className="h-4 w-4 text-zinc-400" />
+            <ChevronDown className="h-4 w-4 text-zinc-500" />
           )}
         </button>
 
         {openSection === 'wide' && (
-          <div className="px-4 pb-4 pt-2 border-t border-[#1D222B] space-y-4">
+          <div className="px-4 pb-4 pt-2 border-t border-zinc-200 space-y-4">
             <div className="space-y-2">
               <Label className="block">Wide penalty pattern</Label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -261,29 +261,29 @@ export function MatchRulesConfigurator({
                     className={cn(
                       'rounded-xl border p-3 text-left transition-colors cursor-pointer',
                       rules.wideRuleMode === opt.id
-                        ? 'border-emerald-500 bg-emerald-500/12'
-                        : 'border-[#252C38] bg-[#0B0E12] hover:border-[#343E4F]'
+                        ? 'border-black bg-zinc-100'
+                        : 'border-zinc-200 bg-white hover:border-zinc-300'
                     )}
                   >
                     <p
                       className={cn(
                         'text-xs font-semibold',
-                        rules.wideRuleMode === opt.id ? 'text-emerald-300' : 'text-zinc-100'
+                        rules.wideRuleMode === opt.id ? 'text-black' : 'text-zinc-800'
                       )}
                     >
                       {opt.title}
                     </p>
-                    <p className="text-[11px] text-zinc-400 mt-0.5">{opt.desc}</p>
+                    <p className="text-[11px] text-zinc-500 mt-0.5">{opt.desc}</p>
                   </button>
                 ))}
               </div>
             </div>
 
             {rules.wideRuleMode === 'fixed_custom' && (
-              <div className="rounded-xl border border-[#232A36] bg-[#0B0E12] p-3 flex items-center justify-between gap-3">
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-xs font-semibold text-zinc-200">Custom runs per wide</p>
-                  <p className="text-[11px] text-zinc-400">Applied to every wide bowled</p>
+                  <p className="text-xs font-semibold text-zinc-800">Custom runs per wide</p>
+                  <p className="text-[11px] text-zinc-500">Applied to every wide bowled</p>
                 </div>
                 <Input
                   type="number"
@@ -301,13 +301,13 @@ export function MatchRulesConfigurator({
             )}
 
             {rules.wideRuleMode === 'custom_sequence' && (
-              <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 space-y-3">
+              <div className="rounded-xl border border-zinc-300 bg-white p-3 space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold text-amber-200">
+                    <p className="text-xs font-semibold text-black">
                       Consecutive Wide Sequence
                     </p>
-                    <p className="text-[11px] text-zinc-400">
+                    <p className="text-[11px] text-zinc-500">
                       Resets to 1st wide once a legal ball or non-wide is bowled.
                     </p>
                   </div>
@@ -320,10 +320,10 @@ export function MatchRulesConfigurator({
                   {rules.wideConsecutiveSequence.map((val, idx) => (
                     <div
                       key={idx}
-                      className="rounded-xl border border-[#2A313E] bg-[#0B0E12] p-2 flex flex-col gap-1.5"
+                      className="rounded-xl border border-zinc-200 bg-zinc-50 p-2 flex flex-col gap-1.5"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold text-zinc-400">
+                        <span className="text-[11px] font-semibold text-zinc-500">
                           {idx + 1}
                           {idx === 0 ? 'st' : idx === 1 ? 'nd' : idx === 2 ? 'rd' : 'th'} wide
                         </span>
@@ -331,7 +331,7 @@ export function MatchRulesConfigurator({
                           <button
                             type="button"
                             onClick={() => removeSequenceStep(idx)}
-                            className="text-zinc-500 hover:text-red-400 cursor-pointer"
+                            className="text-zinc-9500 hover:text-red-600 cursor-pointer"
                             aria-label={`Remove wide step ${idx + 1}`}
                           >
                             <Trash2 className="h-3 w-3" />
@@ -342,17 +342,17 @@ export function MatchRulesConfigurator({
                         <button
                           type="button"
                           onClick={() => handleSequenceValue(idx, val - 1)}
-                          className="h-8 w-8 rounded-lg bg-[#181D26] text-zinc-200 font-bold cursor-pointer"
+                          className="h-8 w-8 rounded-lg bg-zinc-100 text-zinc-800 font-bold cursor-pointer"
                         >
                           -
                         </button>
-                        <span className="flex-1 text-center text-sm font-bold tabular-nums text-emerald-300">
+                        <span className="flex-1 text-center text-sm font-bold tabular-nums text-black">
                           +{val}
                         </span>
                         <button
                           type="button"
                           onClick={() => handleSequenceValue(idx, val + 1)}
-                          className="h-8 w-8 rounded-lg bg-[#181D26] text-zinc-200 font-bold cursor-pointer"
+                          className="h-8 w-8 rounded-lg bg-zinc-100 text-zinc-800 font-bold cursor-pointer"
                         >
                           +
                         </button>
@@ -362,7 +362,7 @@ export function MatchRulesConfigurator({
                 </div>
 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
-                  <span className="text-xs text-zinc-300">After last configured wide:</span>
+                  <span className="text-xs text-zinc-700">After last configured wide:</span>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
@@ -370,8 +370,8 @@ export function MatchRulesConfigurator({
                       className={cn(
                         'px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer',
                         rules.wideSequenceOverflow === 'repeat'
-                          ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                          : 'border-[#2A313E] bg-[#0B0E12] text-zinc-400'
+                          ? 'border-black bg-black text-white'
+                          : 'border-zinc-200 bg-white text-zinc-500'
                       )}
                     >
                       Repeat Pattern
@@ -382,8 +382,8 @@ export function MatchRulesConfigurator({
                       className={cn(
                         'px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer',
                         rules.wideSequenceOverflow === 'continue_last'
-                          ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                          : 'border-[#2A313E] bg-[#0B0E12] text-zinc-400'
+                          ? 'border-black bg-black text-white'
+                          : 'border-zinc-200 bg-white text-zinc-500'
                       )}
                     >
                       Continue Last
@@ -394,18 +394,18 @@ export function MatchRulesConfigurator({
             )}
 
             {/* Live consecutive wide preview */}
-            <div className="rounded-xl border border-[#212733] bg-[#0B0E12] p-2.5">
-              <p className="text-[11px] font-medium text-zinc-400 mb-1.5">
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-2.5">
+              <p className="text-[11px] font-medium text-zinc-500 mb-1.5">
                 Live preview (consecutive wides):
               </p>
               <div className="grid grid-cols-6 gap-1.5">
                 {widePreview.map((runs, i) => (
                   <div
                     key={i}
-                    className="rounded-lg bg-[#151A22] px-1.5 py-1 text-center border border-[#242B37]"
+                    className="rounded-lg bg-zinc-100 px-1.5 py-1 text-center border border-zinc-200"
                   >
-                    <span className="block text-[10px] text-zinc-500">W{i + 1}</span>
-                    <span className="block text-xs font-bold tabular-nums text-amber-300">
+                    <span className="block text-[10px] text-zinc-9500">W{i + 1}</span>
+                    <span className="block text-xs font-bold tabular-nums text-black">
                       +{runs}
                     </span>
                   </div>
@@ -442,15 +442,15 @@ export function MatchRulesConfigurator({
       </div>
 
       {/* C. Other Rules */}
-      <div className="rounded-2xl border border-[#222834] bg-[#11151B] overflow-hidden">
+      <div className="rounded-2xl border border-zinc-200 bg-white overflow-hidden">
         <button
           type="button"
           onClick={() => toggleSection('other')}
-          className="w-full flex items-center justify-between px-4 py-3.5 text-left hover:bg-[#161B23] transition-colors cursor-pointer"
+          className="w-full flex items-center justify-between px-4 py-3.5 text-left hover:bg-zinc-100 transition-colors cursor-pointer"
         >
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-sky-400">
+              <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
                 Section C
               </span>
               <Badge variant="secondary">{rules.maxOvers} ov</Badge>
@@ -458,19 +458,19 @@ export function MatchRulesConfigurator({
               {rules.lastManBatting && <Badge>Last Man</Badge>}
               {rules.oneTipOneHandCatch && <Badge variant="amber">1-Tip-1-Hand</Badge>}
             </div>
-            <h3 className="text-sm font-semibold text-zinc-100 mt-0.5">
+            <h3 className="text-sm font-semibold text-zinc-900 mt-0.5">
               Extras, Wickets & Colony Rules
             </h3>
           </div>
           {openSection === 'other' ? (
-            <ChevronUp className="h-4 w-4 text-zinc-400" />
+            <ChevronUp className="h-4 w-4 text-zinc-500" />
           ) : (
-            <ChevronDown className="h-4 w-4 text-zinc-400" />
+            <ChevronDown className="h-4 w-4 text-zinc-500" />
           )}
         </button>
 
         {openSection === 'other' && (
-          <div className="px-4 pb-4 pt-2 border-t border-[#1D222B] space-y-4">
+          <div className="px-4 pb-4 pt-2 border-t border-zinc-200 space-y-4">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <div>
                 <Label className="block mb-1.5">Max Overs</Label>
@@ -553,8 +553,8 @@ export function MatchRulesConfigurator({
                     className={cn(
                       'h-9 rounded-xl border text-xs font-semibold cursor-pointer',
                       rules.runOutRule === ro.id
-                        ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                        : 'border-[#272E3B] bg-[#0B0E12] text-zinc-400'
+                        ? 'border-black bg-black text-white'
+                        : 'border-zinc-200 bg-white text-zinc-500'
                     )}
                   >
                     {ro.label}
@@ -619,20 +619,20 @@ export function MatchRulesConfigurator({
             </div>
 
             {/* Custom Colony Rules */}
-            <div className="rounded-xl border border-[#222834] bg-[#0B0E12] p-3 space-y-2.5">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
-                <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 space-y-2.5">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-800">
+                <Sparkles className="h-3.5 w-3.5 text-zinc-700" />
                 Custom Colony Rules
               </div>
               {rules.customRules.map((cr) => (
                 <div
                   key={cr.id}
-                  className="flex items-start justify-between gap-2 rounded-lg border border-[#1E242E] bg-[#12161D] p-2.5"
+                  className="flex items-start justify-between gap-2 rounded-lg border border-zinc-200 bg-zinc-50 p-2.5"
                 >
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-zinc-100">{cr.title}</p>
+                    <p className="text-xs font-semibold text-zinc-900">{cr.title}</p>
                     {cr.description && (
-                      <p className="text-[11px] text-zinc-400 mt-0.5">{cr.description}</p>
+                      <p className="text-[11px] text-zinc-500 mt-0.5">{cr.description}</p>
                     )}
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -653,7 +653,7 @@ export function MatchRulesConfigurator({
                           customRules: rules.customRules.filter((x) => x.id !== cr.id),
                         })
                       }
-                      className="text-zinc-500 hover:text-red-400 cursor-pointer"
+                      className="text-zinc-9500 hover:text-red-600 cursor-pointer"
                       aria-label="Delete custom rule"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -689,11 +689,11 @@ export function MatchRulesConfigurator({
 export function MatchRulesSummaryCard({ rules }: { rules: MatchRules }) {
   const sections = buildRulesSummary(rules);
   return (
-    <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-4 space-y-3">
+    <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <ShieldCheck className="h-4 w-4 text-emerald-400" />
-          <h4 className="text-sm font-semibold text-zinc-100">Match Rules Summary</h4>
+          <ShieldCheck className="h-4 w-4 text-zinc-800" />
+          <h4 className="text-sm font-semibold text-zinc-900">Match Rules Summary</h4>
         </div>
         {!rules.rulesConfirmed && (
           <Badge variant="amber" className="gap-1">
@@ -703,11 +703,11 @@ export function MatchRulesSummaryCard({ rules }: { rules: MatchRules }) {
       </div>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {sections.map((sec) => (
-          <div key={sec.category} className="rounded-xl border border-[#1E242E] bg-[#0B0E12] p-3">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-400 mb-1.5">
+          <div key={sec.category} className="rounded-xl border border-zinc-200 bg-white p-3">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-700 mb-1.5">
               {sec.category}
             </p>
-            <ul className="space-y-1 text-xs text-zinc-300">
+            <ul className="space-y-1 text-xs text-zinc-700">
               {sec.items.map((item, idx) => (
                 <li key={idx} className="leading-snug">
                   • {item}

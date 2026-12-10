@@ -24,15 +24,15 @@ export default function MatchDetailPage() {
   const [superOverOpen, setSuperOverOpen] = useState(false);
 
   if (!isReady) {
-    return <div className="h-40 rounded-2xl bg-[#11151B] animate-pulse" />;
+    return <div className="h-40 rounded-2xl bg-white animate-pulse" />;
   }
 
   const match = state.matches.find((m) => m.id === params.id);
 
   if (!match) {
     return (
-      <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-8 text-center space-y-3">
-        <p className="text-sm font-semibold text-zinc-200">Match not found</p>
+      <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center space-y-3">
+        <p className="text-sm font-semibold text-zinc-800">Match not found</p>
         <Button asChild size="sm" variant="secondary">
           <Link href="/matches">Back to Matches</Link>
         </Button>
@@ -50,11 +50,11 @@ export default function MatchDetailPage() {
       <div className="flex items-center justify-between gap-2">
         <Link
           href="/matches"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-white"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-black"
         >
           <ArrowLeft className="h-4 w-4" /> Matches
         </Link>
-        <div className="flex items-center gap-2 text-xs text-zinc-400">
+        <div className="flex items-center gap-2 text-xs text-zinc-500">
           <Calendar className="h-3.5 w-3.5" />
           <span>{formatShortDate(match.completedAt ?? match.createdAt)}</span>
           <Badge variant={match.status === 'live' ? 'default' : 'secondary'}>
@@ -66,7 +66,7 @@ export default function MatchDetailPage() {
               size="sm"
               variant="ghost"
               onClick={() => setDeleteOpen(true)}
-              className="h-7 px-2 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+              className="h-7 px-2 text-red-600 hover:text-red-600 hover:bg-red-500/10"
               title="Delete Match"
               aria-label="Delete Match"
             >
@@ -77,10 +77,10 @@ export default function MatchDetailPage() {
       </div>
 
       <div>
-        <h1 className="text-xl font-extrabold text-white">
+        <h1 className="text-xl font-extrabold text-black">
           {match.matchName || `${match.teams[0]?.name} vs ${match.teams[1]?.name}`}
         </h1>
-        <p className="text-xs text-zinc-400 mt-0.5">
+        <p className="text-xs text-zinc-500 mt-0.5">
           {match.teams[0]?.name} vs {match.teams[1]?.name}
         </p>
       </div>
@@ -90,13 +90,13 @@ export default function MatchDetailPage() {
       ) : (
         <div className="space-y-4">
           {match.status === 'live' && (
-            <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4 flex items-center justify-between gap-3">
+            <div className="rounded-2xl border border-zinc-300 bg-white p-4 flex items-center justify-between gap-3">
               <div>
                 <Badge>LIVE IN PROGRESS</Badge>
-                <p className="text-sm font-bold text-white mt-1">
+                <p className="text-sm font-bold text-black mt-1">
                   Innings {match.currentInningsNumber}
                 </p>
-                <p className="text-xs text-zinc-300 mt-0.5">
+                <p className="text-xs text-zinc-700 mt-0.5">
                   Scorer: {scorerNames.length > 0 ? scorerNames.join(', ') : 'Admin Only'}
                 </p>
               </div>
@@ -119,14 +119,14 @@ export default function MatchDetailPage() {
           <ScorerAssignmentCard match={match} />
 
           {match.result && (
-            <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="rounded-2xl border border-zinc-300 bg-white p-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <Trophy className="h-5 w-5 text-emerald-400 shrink-0" />
+                <Trophy className="h-5 w-5 text-black shrink-0" />
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
                     {match.result.resultType === 'tied' ? 'Match Tied / Draw' : 'Final Result'}
                   </p>
-                  <p className="text-sm font-bold text-white">{match.result.resultSummary}</p>
+                  <p className="text-sm font-bold text-black">{match.result.resultSummary}</p>
                 </div>
               </div>
               {match.result.resultType === 'tied' && canScore && (
@@ -134,7 +134,6 @@ export default function MatchDetailPage() {
                   type="button"
                   size="sm"
                   onClick={() => setSuperOverOpen(true)}
-                  className="bg-amber-500 text-zinc-950 hover:bg-amber-400 font-bold"
                 >
                   <Zap className="h-4 w-4" /> Play Super Over
                 </Button>

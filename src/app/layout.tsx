@@ -32,7 +32,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#090B0E',
+  themeColor: '#ffffff',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
@@ -46,11 +46,11 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[#090B0E] text-zinc-100 font-sans">
+      <body className="min-h-full bg-white text-zinc-950 font-sans">
         <AppStoreProvider>
-          <Suspense fallback={<div className="min-h-dvh bg-[#090B0E]" />}>
+          <Suspense fallback={<div className="min-h-dvh bg-white" />}>
             <AppShell>{children}</AppShell>
           </Suspense>
         </AppStoreProvider>

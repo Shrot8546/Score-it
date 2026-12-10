@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 :root {
-  --background: #090b0e;
-  --foreground: #f4f4f5;
-  color-scheme: dark;
+  --background: #ffffff;
+  --foreground: #09090b;
+  color-scheme: light;
 }
 
 @theme inline {
@@ -15,8 +15,8 @@
 
 html,
 body {
-  background-color: #090b0e;
-  color: #f4f4f5;
+  background-color: #ffffff;
+  color: #09090b;
   overscroll-behavior-y: contain;
   -webkit-tap-highlight-color: transparent;
 }

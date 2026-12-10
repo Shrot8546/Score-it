@@ -152,8 +152,8 @@ export default function LeaderboardsPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-xl font-extrabold text-white">ScoreIt Leaderboards</h1>
-        <p className="text-xs text-zinc-400">
+        <h1 className="text-xl font-extrabold text-black">ScoreIt Leaderboards</h1>
+        <p className="text-xs text-zinc-500">
           11 rankings with qualification rules across {filteredMatches.length} match
           {filteredMatches.length === 1 ? '' : 'es'}
         </p>
@@ -177,8 +177,8 @@ export default function LeaderboardsPage() {
             className={cn(
               'rounded-full border px-3 py-1.5 text-xs font-semibold shrink-0 transition-colors cursor-pointer',
               timeFilter === f.id
-                ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                : 'border-[#252C38] bg-[#11151B] text-zinc-400 hover:text-zinc-200'
+                ? 'border-black bg-black text-white'
+                : 'border-zinc-200 bg-white text-zinc-500 hover:text-zinc-800'
             )}
           >
             {f.label}
@@ -196,29 +196,29 @@ export default function LeaderboardsPage() {
             className={cn(
               'rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1',
               category === c.id
-                ? 'border-emerald-500 bg-emerald-500/15 text-emerald-200'
-                : 'border-[#222834] bg-[#11151B] text-zinc-400 hover:text-zinc-200'
+                ? 'border-black bg-black text-white'
+                : 'border-zinc-200 bg-white text-zinc-500 hover:text-zinc-800'
             )}
           >
-            {c.group === 'Batting' && <Flame className="h-3 w-3 text-emerald-400" />}
-            {c.group === 'Bowling' && <Award className="h-3 w-3 text-amber-300" />}
-            {c.group === 'Fielding' && <Shield className="h-3 w-3 text-sky-300" />}
-            {c.group === 'MVP' && <Star className="h-3 w-3 text-yellow-300" />}
+            {c.group === 'Batting' && <Flame className="h-3 w-3" />}
+            {c.group === 'Bowling' && <Award className="h-3 w-3" />}
+            {c.group === 'Fielding' && <Shield className="h-3 w-3" />}
+            {c.group === 'MVP' && <Star className="h-3 w-3" />}
             <span>{c.label}</span>
           </button>
         ))}
       </div>
 
       {/* Qualification Rule Banner */}
-      <div className="rounded-xl border border-[#222834] bg-[#0E1217] px-3.5 py-2 flex items-center justify-between text-xs">
-        <span className="font-semibold text-zinc-200">{activeCatMeta.label}</span>
-        <span className="text-zinc-400">Qualification: {activeCatMeta.qualificationNote}</span>
+      <div className="rounded-xl border border-zinc-200 bg-zinc-100 px-3.5 py-2 flex items-center justify-between text-xs">
+        <span className="font-semibold text-zinc-800">{activeCatMeta.label}</span>
+        <span className="text-zinc-500">Qualification: {activeCatMeta.qualificationNote}</span>
       </div>
 
       {/* Ranked Table */}
-      <div className="rounded-2xl border border-[#222834] bg-[#11151B] divide-y divide-[#1B2029] overflow-hidden">
+      <div className="rounded-2xl border border-zinc-200 bg-white divide-y divide-zinc-200 overflow-hidden">
         {ranked.length === 0 ? (
-          <p className="p-8 text-center text-xs text-zinc-400">
+          <p className="p-8 text-center text-xs text-zinc-500">
             No players meet the qualification threshold ({activeCatMeta.qualificationNote}) for this filter yet.
           </p>
         ) : (
@@ -226,36 +226,36 @@ export default function LeaderboardsPage() {
             <Link
               key={r.player.id}
               href={`/players/${r.player.id}`}
-              className="flex items-center justify-between px-4 py-3 hover:bg-[#161B23] transition-colors"
+              className="flex items-center justify-between px-4 py-3 hover:bg-zinc-100 transition-colors"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <span
                   className={cn(
                     'w-6 text-xs font-extrabold tabular-nums',
                     idx === 0
-                      ? 'text-amber-300'
+                      ? 'text-black'
                       : idx === 1
-                        ? 'text-zinc-200'
+                        ? 'text-zinc-700'
                         : idx === 2
-                          ? 'text-amber-600'
-                          : 'text-zinc-500'
+                          ? 'text-zinc-500'
+                          : 'text-zinc-600'
                   )}
                 >
                   #{idx + 1}
                 </span>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <p className="text-sm font-semibold text-white truncate">
+                    <p className="text-sm font-semibold text-black truncate">
                       {r.player.fullName}
                     </p>
                     <Badge variant="outline" className="text-[10px] px-1.5 py-0">
                       {r.player.playerUid}
                     </Badge>
                   </div>
-                  <p className="text-[11px] text-zinc-400 tabular-nums">{r.secondary}</p>
+                  <p className="text-[11px] text-zinc-500 tabular-nums">{r.secondary}</p>
                 </div>
               </div>
-              <span className="text-base font-extrabold tabular-nums text-emerald-400 shrink-0 ml-2">
+              <span className="text-base font-extrabold tabular-nums text-black shrink-0 ml-2">
                 {r.primary}
               </span>
             </Link>

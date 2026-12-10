@@ -13,8 +13,8 @@ export default function MatchScorePage() {
 
   if (!isReady) {
     return (
-      <div className="min-h-dvh bg-[#090B0E] p-4 flex items-center justify-center">
-        <div className="h-8 w-8 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin" />
+      <div className="min-h-dvh bg-white p-4 flex items-center justify-center">
+        <div className="h-8 w-8 rounded-full border-2 border-black border-t-transparent animate-spin" />
       </div>
     );
   }
@@ -24,7 +24,7 @@ export default function MatchScorePage() {
   if (!match) {
     return (
       <div className="p-6 text-center space-y-3">
-        <p className="text-sm text-zinc-300">Match not found.</p>
+        <p className="text-sm text-zinc-700">Match not found.</p>
         <Button asChild>
           <Link href="/matches">Back to Matches</Link>
         </Button>

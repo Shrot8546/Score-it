@@ -34,8 +34,8 @@ export function PinConfirmDeleteDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-red-300">
-            <AlertTriangle className="h-4 w-4 text-red-400 shrink-0" />
+          <DialogTitle className="flex items-center gap-2 text-red-600">
+            <AlertTriangle className="h-4 w-4 text-red-600 shrink-0" />
             <span>{title}</span>
           </DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -86,7 +86,7 @@ function PinConfirmDeleteBody({
     <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3 pt-1">
       <div>
         <Label htmlFor="delete-confirm-pin" className="flex items-center gap-1.5 mb-1.5">
-          <KeyRound className="h-3.5 w-3.5 text-amber-400" />
+          <KeyRound className="h-3.5 w-3.5 text-red-600" />
           Enter your 4-Digit PIN to confirm *
         </Label>
         <Input
@@ -101,7 +101,7 @@ function PinConfirmDeleteBody({
           className="text-center tracking-[0.5em] font-mono text-base"
         />
       </div>
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      {error && <p className="text-xs text-red-600">{error}</p>}
       <div className="flex gap-2 pt-1">
         <Button
           type="button"

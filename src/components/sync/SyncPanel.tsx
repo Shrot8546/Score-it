@@ -74,12 +74,12 @@ export function SyncStatusBadge({ onClick }: { onClick?: () => void }) {
       className={cn(
         'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer',
         !syncStatus.isOnline
-          ? 'border-zinc-600 bg-zinc-800/70 text-zinc-300'
+          ? 'border-zinc-600 bg-zinc-200/70 text-zinc-700'
           : syncStatus.failedCount > 0
-            ? 'border-red-500/40 bg-red-500/15 text-red-300'
+            ? 'border-red-500/40 bg-red-500/15 text-red-600'
             : syncStatus.pendingCount > 0
-              ? 'border-amber-500/40 bg-amber-500/15 text-amber-200'
-              : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+              ? 'border-zinc-600 bg-zinc-100 text-zinc-800'
+              : 'border-zinc-200 bg-white text-zinc-700'
       )}
       title="Local-first sync status"
     >
@@ -128,18 +128,18 @@ export function SyncSettingsPanel() {
   };
 
   return (
-    <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-4 space-y-4">
+    <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
             {syncStatus.isOnline ? (
-              <Cloud className="h-4 w-4 text-emerald-400" />
+              <Cloud className="h-4 w-4 text-black" />
             ) : (
-              <CloudOff className="h-4 w-4 text-zinc-400" />
+              <CloudOff className="h-4 w-4 text-zinc-500" />
             )}
-            <h3 className="text-sm font-bold text-white">Live Scoring Sync &amp; Storage</h3>
+            <h3 className="text-sm font-bold text-black">Live Scoring Sync &amp; Storage</h3>
           </div>
-          <p className="text-xs text-zinc-400 mt-0.5">
+          <p className="text-xs text-zinc-500 mt-0.5">
             Applies only during live ball-by-ball scoring (saved in IndexedDB &amp; uploaded in batches). Normal player, profile &amp; match setup actions save immediately to the server.
           </p>
         </div>
@@ -155,20 +155,20 @@ export function SyncSettingsPanel() {
 
       {/* Status Row */}
       <div className="grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-xl bg-[#0B0E12] border border-[#1E242E] p-2.5">
-          <p className="text-base font-bold tabular-nums text-amber-300">
+        <div className="rounded-xl bg-white border border-zinc-200 p-2.5">
+          <p className="text-base font-bold tabular-nums text-black">
             {syncStatus.pendingCount}
           </p>
-          <p className="text-[10px] text-zinc-400">Unsynced Events</p>
+          <p className="text-[10px] text-zinc-500">Unsynced Events</p>
         </div>
-        <div className="rounded-xl bg-[#0B0E12] border border-[#1E242E] p-2.5">
-          <p className="text-base font-bold tabular-nums text-red-400">
+        <div className="rounded-xl bg-white border border-zinc-200 p-2.5">
+          <p className="text-base font-bold tabular-nums text-red-600">
             {syncStatus.failedCount}
           </p>
-          <p className="text-[10px] text-zinc-400">Failed / Retry</p>
+          <p className="text-[10px] text-zinc-500">Failed / Retry</p>
         </div>
-        <div className="rounded-xl bg-[#0B0E12] border border-[#1E242E] p-2.5">
-          <p className="text-xs font-bold text-emerald-300 truncate mt-1">
+        <div className="rounded-xl bg-white border border-zinc-200 p-2.5">
+          <p className="text-xs font-bold text-zinc-800 truncate mt-1">
             {syncStatus.lastSuccessfulSyncAt
               ? new Date(syncStatus.lastSuccessfulSyncAt).toLocaleTimeString([], {
                   hour: '2-digit',
@@ -176,20 +176,20 @@ export function SyncSettingsPanel() {
                 })
               : 'Not yet'}
           </p>
-          <p className="text-[10px] text-zinc-400">Last Synced</p>
+          <p className="text-[10px] text-zinc-500">Last Synced</p>
         </div>
       </div>
 
       {/* Warning if match completed locally but unsynced */}
       {completedUnsyncedMatches.length > 0 && (
-        <div className="rounded-xl border border-amber-500/40 bg-amber-500/12 p-3 text-xs text-amber-100 flex items-start gap-2">
-          <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+        <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-700 flex items-start gap-2">
+          <AlertTriangle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
           <div>
             <p className="font-semibold">
               {completedUnsyncedMatches.length} completed match
               {completedUnsyncedMatches.length === 1 ? '' : 'es'} not yet synced to server
             </p>
-            <p className="text-amber-200/80 mt-0.5">
+            <p className="text-red-700/80 mt-0.5">
               Tap &ldquo;Sync Now&rdquo; when connected so career stats and leaderboards back up to the server.
             </p>
           </div>
@@ -197,16 +197,16 @@ export function SyncSettingsPanel() {
       )}
 
       {syncStatus.conflictWarning && (
-        <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-200">
+        <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-700">
           <strong>Sync Conflict:</strong> {syncStatus.conflictWarning}
         </div>
       )}
 
       {syncStatus.lastError && (
-        <p className="text-xs text-red-400">{syncStatus.lastError}</p>
+        <p className="text-xs text-red-600">{syncStatus.lastError}</p>
       )}
       {feedback && (
-        <p className="text-xs text-emerald-300 flex items-center gap-1.5">
+        <p className="text-xs text-zinc-800 flex items-center gap-1.5">
           <CheckCircle2 className="h-3.5 w-3.5" /> {feedback}
         </p>
       )}
@@ -216,8 +216,8 @@ export function SyncSettingsPanel() {
           {/* Frequency Options (Admin Only) */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold text-zinc-300">Automatic Sync Schedule</p>
-              <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-300">
+              <p className="text-xs font-semibold text-zinc-700">Automatic Sync Schedule</p>
+              <Badge variant="outline" className="text-[10px]">
                 Admin Control
               </Badge>
             </div>
@@ -230,20 +230,20 @@ export function SyncSettingsPanel() {
                   className={cn(
                     'rounded-xl border p-2.5 text-left transition-colors cursor-pointer',
                     syncSettings.frequencyMode === opt.id
-                      ? 'border-emerald-500 bg-emerald-500/12'
-                      : 'border-[#252C38] bg-[#0B0E12]'
+                      ? 'border-black bg-zinc-100'
+                      : 'border-zinc-200 bg-white'
                   )}
                 >
-                  <p className="text-xs font-semibold text-zinc-100">{opt.title}</p>
-                  <p className="text-[11px] text-zinc-400 mt-0.5">{opt.desc}</p>
+                  <p className="text-xs font-semibold text-zinc-900">{opt.title}</p>
+                  <p className="text-[11px] text-zinc-500 mt-0.5">{opt.desc}</p>
                 </button>
               ))}
             </div>
           </div>
 
           {syncSettings.frequencyMode === 'interval' && (
-            <div className="flex items-center justify-between rounded-xl border border-[#222834] bg-[#0B0E12] px-3 py-2">
-              <span className="text-xs text-zinc-300">Interval duration</span>
+            <div className="flex items-center justify-between rounded-xl border border-zinc-200 bg-white px-3 py-2">
+              <span className="text-xs text-zinc-700">Interval duration</span>
               <div className="flex gap-1.5">
                 {([1, 5, 10] as const).map((min) => (
                   <button
@@ -253,8 +253,8 @@ export function SyncSettingsPanel() {
                     className={cn(
                       'h-8 px-3 rounded-lg border text-xs font-bold cursor-pointer',
                       syncSettings.intervalMinutes === min
-                        ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                        : 'border-[#272E3B] bg-[#131820] text-zinc-400'
+                        ? 'border-black bg-black text-white'
+                        : 'border-zinc-200 bg-white text-zinc-500'
                     )}
                   >
                     {min}m
@@ -267,7 +267,7 @@ export function SyncSettingsPanel() {
           {/* Scoring Authority Mode (Admin Only) */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold text-zinc-300">Device Scoring Mode</p>
+              <p className="text-xs font-semibold text-zinc-700">Device Scoring Mode</p>
               <Badge variant="outline" className="text-[10px]">
                 Device: {syncSettings.deviceId}
               </Badge>
@@ -281,22 +281,22 @@ export function SyncSettingsPanel() {
                   className={cn(
                     'rounded-xl border p-2.5 text-left cursor-pointer',
                     syncSettings.scoringMode === m.id
-                      ? 'border-emerald-500 bg-emerald-500/12'
-                      : 'border-[#252C38] bg-[#0B0E12]'
+                      ? 'border-black bg-zinc-100'
+                      : 'border-zinc-200 bg-white'
                   )}
                 >
-                  <p className="text-xs font-semibold text-zinc-100">{m.title}</p>
-                  <p className="text-[11px] text-zinc-400 mt-0.5">{m.desc}</p>
+                  <p className="text-xs font-semibold text-zinc-900">{m.title}</p>
+                  <p className="text-[11px] text-zinc-500 mt-0.5">{m.desc}</p>
                 </button>
               ))}
             </div>
           </div>
         </>
       ) : (
-        <div className="rounded-xl border border-[#252C38] bg-[#0B0E12] p-3 space-y-2">
+        <div className="rounded-xl border border-zinc-200 bg-white p-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-zinc-200 flex items-center gap-1.5">
-              <Radio className="h-3.5 w-3.5 text-emerald-400" />
+            <span className="text-xs font-semibold text-zinc-800 flex items-center gap-1.5">
+              <Radio className="h-3.5 w-3.5 text-black" />
               Live Option (Set by Admin)
             </span>
             <Badge
@@ -308,13 +308,13 @@ export function SyncSettingsPanel() {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div>
-              <p className="font-semibold text-white">{activeScoringMode.title}</p>
-              <p className="text-[11px] text-zinc-400">
+              <p className="font-semibold text-black">{activeScoringMode.title}</p>
+              <p className="text-[11px] text-zinc-500">
                 Schedule: {activeFrequency.title}
                 {syncSettings.frequencyMode === 'interval' ? ` (${syncSettings.intervalMinutes}m)` : ''}
               </p>
             </div>
-            <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
+            <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500">
               <Lock className="h-3 w-3" /> Admin managed
             </span>
           </div>
@@ -324,7 +324,7 @@ export function SyncSettingsPanel() {
       {/* Recent Queue Events */}
       {syncEvents.length > 0 && (
         <div className="space-y-1.5">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
             Recent Sync Queue ({syncEvents.length})
           </p>
           <div className="max-h-36 overflow-y-auto space-y-1">
@@ -334,9 +334,9 @@ export function SyncSettingsPanel() {
               .map((ev) => (
                 <div
                   key={ev.eventId}
-                  className="flex items-center justify-between rounded-lg border border-[#1E242E] bg-[#0B0E12] px-2.5 py-1.5 text-[11px]"
+                  className="flex items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-[11px]"
                 >
-                  <span className="text-zinc-300 truncate">
+                  <span className="text-zinc-700 truncate">
                     #{ev.eventSequence} {ev.eventType.replace('_', ' ')} •{' '}
                     {formatShortDate(ev.createdAt)}
                   </span>

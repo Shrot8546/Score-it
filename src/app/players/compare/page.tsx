@@ -51,7 +51,7 @@ export default function PlayerComparePage() {
   };
 
   if (!isReady) {
-    return <div className="h-40 rounded-2xl bg-[#11151B] animate-pulse" />;
+    return <div className="h-40 rounded-2xl bg-white animate-pulse" />;
   }
 
   const metrics: Array<{
@@ -71,15 +71,15 @@ export default function PlayerComparePage() {
     { label: 'Fielding Dismissals', getValue: (s) => s.totalDismissals, format: (s) => String(s.totalDismissals) },
   ];
 
-  const COLORS = ['bg-emerald-500', 'bg-sky-400', 'bg-amber-400'];
-  const TEXT_COLORS = ['text-emerald-400', 'text-sky-300', 'text-amber-300'];
+  const COLORS = ['bg-white', 'bg-zinc-400', 'bg-zinc-600'];
+  const TEXT_COLORS = ['text-black', 'text-zinc-700', 'text-zinc-500'];
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <Link
           href="/players"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-white"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-black"
         >
           <ArrowLeft className="h-4 w-4" /> Players
         </Link>
@@ -87,17 +87,17 @@ export default function PlayerComparePage() {
       </div>
 
       <div>
-        <h1 className="text-xl font-extrabold text-white flex items-center gap-2">
-          <ArrowLeftRight className="h-5 w-5 text-emerald-400" />
+        <h1 className="text-xl font-extrabold text-black flex items-center gap-2">
+          <ArrowLeftRight className="h-5 w-5 text-black" />
           Player Comparison
         </h1>
-        <p className="text-xs text-zinc-400">
+        <p className="text-xs text-zinc-500">
           Compare batting, bowling, fielding, ratings, and recent form head-to-head
         </p>
       </div>
 
       {/* Player Selector Pills */}
-      <div className="flex flex-wrap gap-1.5 rounded-2xl border border-[#222834] bg-[#11151B] p-3">
+      <div className="flex flex-wrap gap-1.5 rounded-2xl border border-zinc-200 bg-white p-3">
         {activePlayers.map((p) => {
           const idx = effectiveIds.indexOf(p.id);
           const selected = idx >= 0;
@@ -109,8 +109,8 @@ export default function PlayerComparePage() {
               className={cn(
                 'rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer',
                 selected
-                  ? 'border-emerald-500 bg-emerald-500/15 text-emerald-200'
-                  : 'border-[#252C38] bg-[#0B0E12] text-zinc-400 hover:text-zinc-200'
+                  ? 'border-black bg-black text-white'
+                  : 'border-zinc-200 bg-white text-zinc-500 hover:text-zinc-800'
               )}
             >
               {p.fullName}
@@ -125,13 +125,13 @@ export default function PlayerComparePage() {
           <Link
             key={c.player.id}
             href={`/players/${c.player.id}`}
-            className="rounded-2xl border border-[#222834] bg-[#11151B] p-3.5 space-y-1 hover:border-[#323C4D]"
+            className="rounded-2xl border border-zinc-200 bg-white p-3.5 space-y-1 hover:border-zinc-200"
           >
             <div className="flex items-center gap-1.5">
               <span className={`h-2.5 w-2.5 rounded-full ${COLORS[idx % COLORS.length]}`} />
-              <p className="text-sm font-bold text-white truncate">{c.player.fullName}</p>
+              <p className="text-sm font-bold text-black truncate">{c.player.fullName}</p>
             </div>
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-zinc-500">
               {c.stats.matches} matches • {c.stats.ratingBreakdown?.roleLabel ?? 'New'}
             </p>
             <p className={`text-lg font-extrabold tabular-nums ${TEXT_COLORS[idx % TEXT_COLORS.length]}`}>
@@ -142,14 +142,14 @@ export default function PlayerComparePage() {
       </div>
 
       {/* Metric Comparison Bars */}
-      <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-4 space-y-4">
+      <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-4">
         {metrics.map((m) => {
           const vals = compared.map((c) => m.getValue(c.stats));
           const maxVal = Math.max(1, ...vals.filter((v) => v < 999));
 
           return (
             <div key={m.label} className="space-y-1.5">
-              <p className="text-xs font-semibold text-zinc-300">{m.label}</p>
+              <p className="text-xs font-semibold text-zinc-700">{m.label}</p>
               <div className="space-y-1.5">
                 {compared.map((c, idx) => {
                   const raw = m.getValue(c.stats);
@@ -164,14 +164,14 @@ export default function PlayerComparePage() {
 
                   return (
                     <div key={c.player.id} className="flex items-center gap-2 text-xs">
-                      <span className="w-24 truncate text-zinc-400">{c.player.fullName.split(' ')[0]}</span>
+                      <span className="w-24 truncate text-zinc-500">{c.player.fullName.split(' ')[0]}</span>
                       <div className="flex-1 h-2.5 rounded-full bg-[#191F28] overflow-hidden">
                         <div
                           className={`h-full rounded-full ${COLORS[idx % COLORS.length]}`}
                           style={{ width: `${widthPct}%` }}
                         />
                       </div>
-                      <span className="w-20 text-right font-bold tabular-nums text-zinc-100">
+                      <span className="w-20 text-right font-bold tabular-nums text-zinc-900">
                         {m.format(c.stats)}
                       </span>
                     </div>
@@ -183,17 +183,17 @@ export default function PlayerComparePage() {
         })}
 
         {/* Recent Performance Comparison */}
-        <div className="pt-2 border-t border-[#1E242E] space-y-2">
-          <p className="text-xs font-semibold text-zinc-300">Recent Form (Last 3 Matches)</p>
+        <div className="pt-2 border-t border-zinc-200 space-y-2">
+          <p className="text-xs font-semibold text-zinc-700">Recent Form (Last 3 Matches)</p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {compared.map((c) => (
-              <div key={c.player.id} className="rounded-xl bg-[#0B0E12] border border-[#1E242E] p-2.5 space-y-1">
-                <p className="text-xs font-bold text-white">{c.player.fullName}</p>
+              <div key={c.player.id} className="rounded-xl bg-zinc-50 border border-zinc-200 p-2.5 space-y-1">
+                <p className="text-xs font-bold text-black">{c.player.fullName}</p>
                 {c.stats.recentForm.length === 0 ? (
-                  <p className="text-[11px] text-zinc-500">No matches yet</p>
+                  <p className="text-[11px] text-zinc-9500">No matches yet</p>
                 ) : (
                   c.stats.recentForm.slice(0, 3).map((rf) => (
-                    <p key={rf.matchId} className="text-[11px] text-zinc-400 tabular-nums">
+                    <p key={rf.matchId} className="text-[11px] text-zinc-500 tabular-nums">
                       {rf.runs}({rf.balls}b) • {rf.wickets}w/{rf.runsConceded}r
                     </p>
                   ))

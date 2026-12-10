@@ -42,13 +42,13 @@ export default function PlayerProfilePage() {
   }, [player, state.guestPlayers, state.matches]);
 
   if (!isReady) {
-    return <div className="h-40 rounded-2xl bg-[#11151B] animate-pulse" />;
+    return <div className="h-40 rounded-2xl bg-white animate-pulse" />;
   }
 
   if (!player || !stats) {
     return (
-      <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-8 text-center space-y-3">
-        <p className="text-sm font-semibold text-zinc-200">Player profile not found</p>
+      <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center space-y-3">
+        <p className="text-sm font-semibold text-zinc-800">Player profile not found</p>
         <Button asChild size="sm" variant="secondary">
           <Link href="/players">Back to Players</Link>
         </Button>
@@ -63,7 +63,7 @@ export default function PlayerProfilePage() {
       <div className="flex items-center justify-between gap-2">
         <Link
           href="/players"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-white"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-black"
         >
           <ArrowLeft className="h-4 w-4" /> Players
         </Link>
@@ -97,19 +97,19 @@ export default function PlayerProfilePage() {
       </div>
 
       {/* Player Header */}
-      <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-4 flex items-center justify-between gap-3">
+      <div className="rounded-2xl border border-zinc-200 bg-white p-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="h-14 w-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center text-lg font-extrabold text-emerald-300 shrink-0">
+          <div className="h-14 w-14 rounded-2xl bg-zinc-100 border border-zinc-300 flex items-center justify-center text-lg font-extrabold text-black shrink-0">
             {getInitials(player.fullName)}
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
-              <h1 className="text-lg font-extrabold text-white truncate">{player.fullName}</h1>
+              <h1 className="text-lg font-extrabold text-black truncate">{player.fullName}</h1>
               <Badge variant="outline">{player.playerUid}</Badge>
               {player.isWicketkeeper && <Badge variant="amber">WK</Badge>}
               {player.isArchived && <Badge variant="destructive">Archived</Badge>}
             </div>
-            <p className="text-xs text-zinc-400 mt-0.5 capitalize">
+            <p className="text-xs text-zinc-500 mt-0.5 capitalize">
               {maskPhone(player.phone)} • {(player.playerRole ?? 'all_rounder').replace(/_/g, ' ')} •{' '}
               {player.battingStyle.replace(/_/g, ' ')}
               {player.bowlingAction
@@ -122,9 +122,9 @@ export default function PlayerProfilePage() {
         <div className="text-right shrink-0">
           {stats.rating !== null ? (
             <>
-              <p className="text-2xl font-extrabold tabular-nums text-emerald-400">
+              <p className="text-2xl font-extrabold tabular-nums text-black">
                 {stats.rating}
-                <span className="text-xs text-zinc-500">/100</span>
+                <span className="text-xs text-zinc-9500">/100</span>
               </p>
               <Badge className="text-[10px]">{stats.ratingBreakdown?.roleLabel}</Badge>
             </>
@@ -141,38 +141,38 @@ export default function PlayerProfilePage() {
 
       {/* Transparent Rating Formula Card */}
       {stats.ratingBreakdown && (
-        <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-4 space-y-2.5">
-          <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
+        <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-2.5">
+          <div className="flex items-center gap-2 text-xs font-bold text-black">
             <Info className="h-4 w-4" />
             <span>ScoreIt Player Rating Formula ({stats.ratingBreakdown.overall}/100)</span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-            <div className="rounded-xl bg-[#0B0E12] border border-[#1E242E] p-2.5">
-              <p className="text-zinc-400">Batting (40 max)</p>
-              <p className="text-sm font-bold tabular-nums text-white">
+            <div className="rounded-xl bg-zinc-50 border border-zinc-200 p-2.5">
+              <p className="text-zinc-500">Batting (40 max)</p>
+              <p className="text-sm font-bold tabular-nums text-black">
                 {stats.ratingBreakdown.battingScore}
               </p>
             </div>
-            <div className="rounded-xl bg-[#0B0E12] border border-[#1E242E] p-2.5">
-              <p className="text-zinc-400">Bowling (35 max)</p>
-              <p className="text-sm font-bold tabular-nums text-white">
+            <div className="rounded-xl bg-zinc-50 border border-zinc-200 p-2.5">
+              <p className="text-zinc-500">Bowling (35 max)</p>
+              <p className="text-sm font-bold tabular-nums text-black">
                 {stats.ratingBreakdown.bowlingScore}
               </p>
             </div>
-            <div className="rounded-xl bg-[#0B0E12] border border-[#1E242E] p-2.5">
-              <p className="text-zinc-400">Fielding (15 max)</p>
-              <p className="text-sm font-bold tabular-nums text-white">
+            <div className="rounded-xl bg-zinc-50 border border-zinc-200 p-2.5">
+              <p className="text-zinc-500">Fielding (15 max)</p>
+              <p className="text-sm font-bold tabular-nums text-black">
                 {stats.ratingBreakdown.fieldingScore}
               </p>
             </div>
-            <div className="rounded-xl bg-[#0B0E12] border border-[#1E242E] p-2.5">
-              <p className="text-zinc-400">Sample (10 max)</p>
-              <p className="text-sm font-bold tabular-nums text-white">
+            <div className="rounded-xl bg-zinc-50 border border-zinc-200 p-2.5">
+              <p className="text-zinc-500">Sample (10 max)</p>
+              <p className="text-sm font-bold tabular-nums text-black">
                 {stats.ratingBreakdown.experienceScore}
               </p>
             </div>
           </div>
-          <p className="text-[11px] text-zinc-400">
+          <p className="text-[11px] text-zinc-500">
             Computed purely from recorded deliveries: Batting weighs average, strike rate & runs/innings; Bowling weighs wickets/match, economy & bowling SR; Fielding counts dismissals/match; Sample scales up to 5+ matches.
           </p>
         </div>
@@ -181,33 +181,33 @@ export default function PlayerProfilePage() {
       {/* Batting, Bowling & Fielding Breakdown */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {/* Batting */}
-        <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-4 space-y-2.5">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-emerald-400">Batting</h2>
+        <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-2.5">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500">Batting</h2>
           <div className="grid grid-cols-2 gap-y-2 text-xs">
-            <span className="text-zinc-400">Matches / Inn</span>
+            <span className="text-zinc-500">Matches / Inn</span>
             <span className="text-right font-semibold tabular-nums">
               {stats.matches} / {stats.inningsBatted}
             </span>
-            <span className="text-zinc-400">Total Runs</span>
-            <span className="text-right font-bold tabular-nums text-emerald-400">{stats.runs}</span>
-            <span className="text-zinc-400">Highest Score</span>
+            <span className="text-zinc-500">Total Runs</span>
+            <span className="text-right font-bold tabular-nums text-black">{stats.runs}</span>
+            <span className="text-zinc-500">Highest Score</span>
             <span className="text-right font-semibold tabular-nums">
               {stats.highestScore}
               {stats.highestScoreNotOut ? '*' : ''}
             </span>
-            <span className="text-zinc-400">Average</span>
+            <span className="text-zinc-500">Average</span>
             <span className="text-right font-semibold tabular-nums">{stats.average}</span>
-            <span className="text-zinc-400">Strike Rate</span>
+            <span className="text-zinc-500">Strike Rate</span>
             <span className="text-right font-semibold tabular-nums">{stats.strikeRate}</span>
-            <span className="text-zinc-400">Balls Faced</span>
+            <span className="text-zinc-500">Balls Faced</span>
             <span className="text-right font-semibold tabular-nums">{stats.ballsFaced}</span>
-            <span className="text-zinc-400">4s / 6s</span>
+            <span className="text-zinc-500">4s / 6s</span>
             <span className="text-right font-semibold tabular-nums">
               {stats.fours} / {stats.sixes}
             </span>
-            <span className="text-zinc-400">Not Outs</span>
+            <span className="text-zinc-500">Not Outs</span>
             <span className="text-right font-semibold tabular-nums">{stats.notOuts}</span>
-            <span className="text-zinc-400">50s / 100s</span>
+            <span className="text-zinc-500">50s / 100s</span>
             <span className="text-right font-semibold tabular-nums">
               {stats.fifties} / {stats.hundreds}
             </span>
@@ -215,46 +215,46 @@ export default function PlayerProfilePage() {
         </div>
 
         {/* Bowling */}
-        <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-4 space-y-2.5">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-amber-300">Bowling</h2>
+        <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-2.5">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500">Bowling</h2>
           <div className="grid grid-cols-2 gap-y-2 text-xs">
-            <span className="text-zinc-400">Overs (Balls)</span>
+            <span className="text-zinc-500">Overs (Balls)</span>
             <span className="text-right font-semibold tabular-nums">
               {stats.oversBowledDisplay} ({stats.legalBallsBowled}b)
             </span>
-            <span className="text-zinc-400">Wickets</span>
-            <span className="text-right font-bold tabular-nums text-amber-300">{stats.wickets}</span>
-            <span className="text-zinc-400">Runs Conceded</span>
+            <span className="text-zinc-500">Wickets</span>
+            <span className="text-right font-bold tabular-nums text-black">{stats.wickets}</span>
+            <span className="text-zinc-500">Runs Conceded</span>
             <span className="text-right font-semibold tabular-nums">{stats.runsConceded}</span>
-            <span className="text-zinc-400">Economy Rate</span>
+            <span className="text-zinc-500">Economy Rate</span>
             <span className="text-right font-semibold tabular-nums">{stats.economy}</span>
-            <span className="text-zinc-400">Bowling Avg</span>
+            <span className="text-zinc-500">Bowling Avg</span>
             <span className="text-right font-semibold tabular-nums">
               {stats.bowlingAverage ?? '-'}
             </span>
-            <span className="text-zinc-400">Bowling SR</span>
+            <span className="text-zinc-500">Bowling SR</span>
             <span className="text-right font-semibold tabular-nums">
               {stats.bowlingStrikeRate ?? '-'}
             </span>
-            <span className="text-zinc-400">Best Figures</span>
+            <span className="text-zinc-500">Best Figures</span>
             <span className="text-right font-semibold tabular-nums">{stats.bestBowling}</span>
-            <span className="text-zinc-400">Maidens</span>
+            <span className="text-zinc-500">Maidens</span>
             <span className="text-right font-semibold tabular-nums">{stats.maidens}</span>
           </div>
         </div>
 
         {/* Fielding */}
-        <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-4 space-y-2.5">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-sky-300">Fielding</h2>
+        <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-2.5">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500">Fielding</h2>
           <div className="grid grid-cols-2 gap-y-2 text-xs">
-            <span className="text-zinc-400">Catches</span>
+            <span className="text-zinc-500">Catches</span>
             <span className="text-right font-semibold tabular-nums">{stats.catches}</span>
-            <span className="text-zinc-400">Run Outs</span>
+            <span className="text-zinc-500">Run Outs</span>
             <span className="text-right font-semibold tabular-nums">{stats.runOuts}</span>
-            <span className="text-zinc-400">Stumpings</span>
+            <span className="text-zinc-500">Stumpings</span>
             <span className="text-right font-semibold tabular-nums">{stats.stumpings}</span>
-            <span className="text-zinc-400">Total Dismissals</span>
-            <span className="text-right font-bold tabular-nums text-sky-300">
+            <span className="text-zinc-500">Total Dismissals</span>
+            <span className="text-right font-bold tabular-nums text-black">
               {stats.totalDismissals}
             </span>
           </div>
@@ -268,30 +268,30 @@ export default function PlayerProfilePage() {
       <WagonWheel deliveries={playerDeliveries} title={`${player.fullName} — Career Wagon Wheel`} />
 
       {/* Match History for Player */}
-      <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-4 space-y-2.5">
-        <div className="flex items-center gap-2 text-sm font-bold text-white">
-          <Trophy className="h-4 w-4 text-emerald-400" />
+      <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-2.5">
+        <div className="flex items-center gap-2 text-sm font-bold text-black">
+          <Trophy className="h-4 w-4 text-black" />
           <span>Match History ({stats.progression.length})</span>
         </div>
         {stats.progression.length === 0 ? (
-          <p className="text-xs text-zinc-500">No matches recorded yet.</p>
+          <p className="text-xs text-zinc-9500">No matches recorded yet.</p>
         ) : (
           <div className="space-y-1.5">
             {[...stats.progression].reverse().map((m) => (
               <Link
                 key={m.matchId}
                 href={`/matches/${m.matchId}`}
-                className="flex items-center justify-between rounded-xl border border-[#1E242E] bg-[#0B0E12] px-3 py-2 text-xs hover:border-[#323C4D]"
+                className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs hover:border-zinc-200"
               >
                 <div className="min-w-0">
-                  <p className="font-semibold text-zinc-100 truncate">{m.matchName}</p>
-                  <p className="text-[11px] text-zinc-400">{formatShortDate(m.date)}</p>
+                  <p className="font-semibold text-zinc-900 truncate">{m.matchName}</p>
+                  <p className="text-[11px] text-zinc-500">{formatShortDate(m.date)}</p>
                 </div>
                 <div className="text-right tabular-nums shrink-0 ml-2">
-                  <p className="font-bold text-emerald-400">
+                  <p className="font-bold text-black">
                     {m.runs} ({m.balls}b)
                   </p>
-                  <p className="text-[11px] text-zinc-400">
+                  <p className="text-[11px] text-zinc-500">
                     {m.wickets}/{m.runsConceded} • {m.catches}c
                   </p>
                 </div>

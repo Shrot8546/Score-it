@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Lock } from 'lucide-react';
@@ -24,6 +24,7 @@ export default function NewMatchPage() {
   const [playersPerTeam, setPlayersPerTeam] = useState(7);
   const [totalInnings, setTotalInnings] = useState<1 | 2>(2);
   const [creating, setCreating] = useState(false);
+  const creatingRef = useRef(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const oversPerInnings = format === 'CUSTOM' ? customOvers : FORMAT_OVERS[format];
@@ -33,14 +34,14 @@ export default function NewMatchPage() {
       <div className="space-y-4 max-w-xl mx-auto">
         <Link
           href="/matches"
-          className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-400 hover:text-white"
+          className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-500 hover:text-black"
         >
           <ArrowLeft className="h-4 w-4" /> Matches
         </Link>
-        <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-8 text-center space-y-3">
-          <Lock className="h-8 w-8 text-amber-400 mx-auto" />
-          <h1 className="text-base font-bold text-white">Admin Only</h1>
-          <p className="text-xs text-zinc-400">
+        <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center space-y-3">
+          <Lock className="h-8 w-8 text-zinc-500 mx-auto" />
+          <h1 className="text-base font-bold text-black">Admin Only</h1>
+          <p className="text-xs text-zinc-500">
             Only Admin can create matches, assign team scorers, and start play. Players can watch
             live matches and view scorecards.
           </p>
@@ -54,6 +55,8 @@ export default function NewMatchPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (creatingRef.current) return;
+    creatingRef.current = true;
     setErrorMsg(null);
     setCreating(true);
     try {
@@ -68,6 +71,7 @@ export default function NewMatchPage() {
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to create match.');
     } finally {
+      creatingRef.current = false;
       setCreating(false);
     }
   };
@@ -77,22 +81,22 @@ export default function NewMatchPage() {
       <div className="flex items-center gap-2">
         <Link
           href="/matches"
-          className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-400 hover:text-white"
+          className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-500 hover:text-black"
         >
           <ArrowLeft className="h-4 w-4" /> Matches
         </Link>
       </div>
 
       <div>
-        <h1 className="text-xl font-extrabold text-white">Create Sunday Match</h1>
-        <p className="text-xs text-zinc-400 mt-0.5">
+        <h1 className="text-xl font-extrabold text-black">Create Sunday Match</h1>
+        <p className="text-xs text-zinc-500 mt-0.5">
           Quick setup — next you will select players, assign teams, and configure match rules.
         </p>
       </div>
 
       <form
         onSubmit={handleSubmit}
-        className="rounded-2xl border border-[#222834] bg-[#11151B] p-4 space-y-5"
+        className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-5"
       >
         <div>
           <Label htmlFor="match-name" className="block mb-1.5">
@@ -117,8 +121,8 @@ export default function NewMatchPage() {
                 className={cn(
                   'h-11 rounded-xl border text-xs font-bold transition-colors cursor-pointer',
                   format === fmt
-                    ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                    : 'border-[#272E3B] bg-[#0B0E12] text-zinc-300'
+                    ? 'border-black bg-black text-white'
+                    : 'border-zinc-200 bg-white text-zinc-700'
                 )}
               >
                 {fmt === 'CUSTOM' ? 'Custom' : fmt}
@@ -127,8 +131,8 @@ export default function NewMatchPage() {
           </div>
 
           {format === 'CUSTOM' && (
-            <div className="mt-3 flex items-center justify-between rounded-xl border border-[#222834] bg-[#0B0E12] px-3.5 py-2.5">
-              <span className="text-xs font-medium text-zinc-300">Overs per innings</span>
+            <div className="mt-3 flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5">
+              <span className="text-xs font-medium text-zinc-700">Overs per innings</span>
               <Input
                 type="number"
                 min={1}
@@ -152,15 +156,15 @@ export default function NewMatchPage() {
                 className={cn(
                   'h-10 rounded-xl border text-xs font-bold tabular-nums cursor-pointer',
                   playersPerTeam === count
-                    ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                    : 'border-[#272E3B] bg-[#0B0E12] text-zinc-300'
+                    ? 'border-black bg-black text-white'
+                    : 'border-zinc-200 bg-white text-zinc-700'
                 )}
               >
                 {count}
               </button>
             ))}
           </div>
-          <div className="mt-2 flex items-center justify-between text-xs text-zinc-400">
+          <div className="mt-2 flex items-center justify-between text-xs text-zinc-500">
             <span>Or custom count:</span>
             <Input
               type="number"
@@ -186,8 +190,8 @@ export default function NewMatchPage() {
                 className={cn(
                   'h-11 rounded-xl border text-xs font-semibold cursor-pointer',
                   totalInnings === inn
-                    ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                    : 'border-[#272E3B] bg-[#0B0E12] text-zinc-300'
+                    ? 'border-black bg-black text-white'
+                    : 'border-zinc-200 bg-white text-zinc-700'
                 )}
               >
                 {inn === 2 ? '2 Innings (Standard)' : '1 Inning (Quick)'}
@@ -197,7 +201,7 @@ export default function NewMatchPage() {
         </div>
 
         {errorMsg && (
-          <p className="rounded-xl border border-red-500/35 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+          <p className="rounded-xl border border-red-500/35 bg-red-500/10 px-3 py-2 text-xs text-red-600">
             {errorMsg}
           </p>
         )}

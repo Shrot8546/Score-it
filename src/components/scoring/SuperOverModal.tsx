@@ -32,7 +32,7 @@ export function SuperOverModal({
       <DialogContent className="sm:max-w-lg max-h-[88dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Flame className="h-4 w-4 text-amber-400" />
+            <Flame className="h-4 w-4 text-black" />
             <span>Setup Super Over</span>
           </DialogTitle>
           <DialogDescription>
@@ -158,16 +158,16 @@ function SuperOverModalBody({
     selectedBowler: string,
     onSelectBowler: (id: string) => void
   ) => (
-    <div className="rounded-xl border border-[#222834] bg-[#0B0E12] p-3 space-y-2.5">
+    <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 space-y-2.5">
       <div className="flex items-center justify-between">
-        <p className="text-xs font-bold text-white">{teamName}</p>
-        <span className="text-[11px] text-emerald-300 font-semibold">
+        <p className="text-xs font-bold text-black">{teamName}</p>
+        <span className="text-[11px] text-zinc-700 font-semibold">
           {selectedBatters.length}/{battersPerTeam} Batters
         </span>
       </div>
 
       <div>
-        <p className="text-[11px] text-zinc-400 mb-1">
+        <p className="text-[11px] text-zinc-500 mb-1">
           Select Batters (first 2 open innings)
         </p>
         <div className="grid grid-cols-2 gap-1.5 max-h-32 overflow-y-auto">
@@ -182,15 +182,15 @@ function SuperOverModalBody({
                 className={cn(
                   'flex items-center justify-between gap-1 rounded-lg border px-2.5 py-1.5 text-left text-xs cursor-pointer',
                   active
-                    ? 'border-emerald-500 bg-emerald-500/15 text-emerald-100'
-                    : 'border-[#252C38] bg-[#11151B] text-zinc-300'
+                    ? 'border-black bg-black text-white'
+                    : 'border-zinc-200 bg-white text-zinc-700'
                 )}
               >
                 <span className="truncate">
                   {active ? `${idx + 1}. ` : ''}
                   {p.displayName}
                 </span>
-                {active && <Check className="h-3.5 w-3.5 text-emerald-400 shrink-0" />}
+                {active && <Check className="h-3.5 w-3.5 text-black shrink-0" />}
               </button>
             );
           })}
@@ -198,7 +198,7 @@ function SuperOverModalBody({
       </div>
 
       <div>
-        <p className="text-[11px] text-zinc-400 mb-1">Select Bowler</p>
+        <p className="text-[11px] text-zinc-500 mb-1">Select Bowler</p>
         <div className="grid grid-cols-2 gap-1.5 max-h-28 overflow-y-auto">
           {squad.map((p) => (
             <button
@@ -208,8 +208,8 @@ function SuperOverModalBody({
               className={cn(
                 'rounded-lg border px-2.5 py-1.5 text-left text-xs truncate cursor-pointer',
                 selectedBowler === p.id
-                  ? 'border-amber-500 bg-amber-500/15 text-amber-200 font-semibold'
-                  : 'border-[#252C38] bg-[#11151B] text-zinc-300'
+                  ? 'border-black bg-black text-white font-semibold'
+                  : 'border-zinc-200 bg-white text-zinc-700'
               )}
             >
               {p.displayName}
@@ -234,8 +234,8 @@ function SuperOverModalBody({
                 className={cn(
                   'flex-1 h-9 rounded-xl border text-xs font-bold cursor-pointer',
                   battersPerTeam === count
-                    ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                    : 'border-[#272E3B] bg-[#0B0E12] text-zinc-300'
+                    ? 'border-black bg-black text-white'
+                    : 'border-zinc-200 bg-white text-zinc-700'
                 )}
               >
                 {count}
@@ -255,8 +255,8 @@ function SuperOverModalBody({
                 className={cn(
                   'flex-1 h-9 rounded-xl border text-xs font-bold cursor-pointer',
                   oversPerSide === ov
-                    ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                    : 'border-[#272E3B] bg-[#0B0E12] text-zinc-300'
+                    ? 'border-black bg-black text-white'
+                    : 'border-zinc-200 bg-white text-zinc-700'
                 )}
               >
                 {ov} Ov
@@ -277,8 +277,8 @@ function SuperOverModalBody({
               className={cn(
                 'h-9 rounded-xl border px-3 text-xs font-semibold truncate cursor-pointer',
                 batFirstTeamId === t.id
-                  ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                  : 'border-[#272E3B] bg-[#0B0E12] text-zinc-300'
+                  ? 'border-black bg-black text-white'
+                  : 'border-zinc-200 bg-white text-zinc-700'
               )}
             >
               {t.name}
@@ -305,7 +305,7 @@ function SuperOverModalBody({
         setTeamBBowlerId
       )}
 
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      {error && <p className="text-xs text-red-600">{error}</p>}
 
       <div className="flex gap-2 pt-1">
         <Button

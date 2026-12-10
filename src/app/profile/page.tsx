@@ -65,32 +65,25 @@ export default function ProfilePage() {
   return (
     <div className="space-y-4 max-w-2xl mx-auto">
       <div>
-        <h1 className="text-xl font-extrabold text-white">ScoreIt Profile & Settings</h1>
-        <p className="text-xs text-zinc-400">
+        <h1 className="text-xl font-extrabold text-black">ScoreIt Profile & Settings</h1>
+        <p className="text-xs text-zinc-500">
           Mobile + 4-digit PIN sign-in, instant Player ID sign-up, career rating, sync & admin controls
         </p>
       </div>
 
-      {/* Honest Environment Mode Banner */}
-      <div
-        className={`rounded-2xl border p-3.5 text-xs space-y-1.5 ${
-          mode === 'supabase'
-            ? 'border-emerald-500/35 bg-emerald-500/8 text-emerald-200'
-            : 'border-amber-500/35 bg-amber-500/10 text-amber-100'
-        }`}
-      >
-        <div className="flex items-center gap-2 font-bold">
+      {/* Environment Mode Banner */}
+      <div className="rounded-2xl border border-zinc-200 bg-white p-3.5 text-xs text-zinc-700 space-y-1">
+        <div className="flex items-center gap-2 font-bold text-black">
           <Database className="h-4 w-4 shrink-0" />
           <span>
             {mode === 'supabase'
-              ? 'ScoreIt Cloud Mode (Supabase PostgreSQL + IndexedDB Cache)'
-              : 'ScoreIt Local-First Dev Mode (IndexedDB + Persistent /api/sync Store)'}
+              ? 'ScoreIt Cloud Mode (Supabase + IndexedDB Cache)'
+              : 'ScoreIt Local Mode (IndexedDB + /api/sync)'}
           </span>
         </div>
         {mode === 'local_dev' && (
-          <p className="text-amber-200/85 leading-relaxed">
-            Deliveries persist immediately in browser IndexedDB (Dexie) and synchronize to the server-side{' '}
-            <code>/api/sync</code> store.
+          <p className="text-zinc-500 leading-relaxed">
+            Deliveries persist in browser IndexedDB and sync to <code>/api/sync</code>.
           </p>
         )}
       </div>
@@ -98,10 +91,10 @@ export default function ProfilePage() {
       {activeProfile ? (
         <div className="space-y-4">
           {/* Account Card */}
-          <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-4 flex items-start justify-between gap-3">
+          <div className="rounded-2xl border border-zinc-200 bg-white p-4 flex items-start justify-between gap-3">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-bold text-white">
+                <h2 className="text-base font-bold text-black">
                   {activePlayer?.fullName ?? activeProfile.fullName}
                 </h2>
                 {activePlayer && <Badge>{activePlayer.playerUid}</Badge>}
@@ -109,14 +102,14 @@ export default function ProfilePage() {
                   {activeProfile.role}
                 </Badge>
               </div>
-              <p className="text-xs text-zinc-400 tabular-nums">{activeProfile.phone}</p>
+              <p className="text-xs text-zinc-500 tabular-nums">{activeProfile.phone}</p>
               {activeProfile.email && (
-                <p className="text-xs text-zinc-500">{activeProfile.email}</p>
+                <p className="text-xs text-zinc-9500">{activeProfile.email}</p>
               )}
               {activePlayer && (
                 <Link
                   href={`/players/${activePlayer.id}`}
-                  className="inline-block text-xs font-semibold text-emerald-400 pt-1"
+                  className="inline-block text-xs font-semibold text-zinc-700 hover:text-black pt-1"
                 >
                   Open Full Career Profile & Wagon Wheel →
                 </Link>
@@ -128,17 +121,17 @@ export default function ProfilePage() {
           </div>
 
           {/* 4-Digit Sign-In PIN Card */}
-          <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-4 space-y-2.5">
+          <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-2.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <KeyRound className="h-4 w-4 text-emerald-400" />
-                <h3 className="text-sm font-bold text-white">4-Digit Quick Sign-In PIN</h3>
+                <KeyRound className="h-4 w-4 text-black" />
+                <h3 className="text-sm font-bold text-black">4-Digit Quick Sign-In PIN</h3>
               </div>
               <Badge variant={activeProfile.hasPin ? 'default' : 'amber'}>
                 {activeProfile.hasPin ? 'PIN Set' : 'No PIN Yet'}
               </Badge>
             </div>
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-zinc-500">
               Sign in from any device with your mobile number + 4-digit PIN (default 1234 if added by Admin — change it anytime below).
             </p>
             <div className="flex gap-2">
@@ -163,7 +156,7 @@ export default function ProfilePage() {
                 Save PIN
               </Button>
             </div>
-            {pinSavedMsg && <p className="text-xs text-emerald-300">{pinSavedMsg}</p>}
+            {pinSavedMsg && <p className="text-xs text-zinc-800">{pinSavedMsg}</p>}
           </div>
 
           {/* Player Cricket Role & Styles */}
@@ -171,11 +164,11 @@ export default function ProfilePage() {
 
           {/* Career Summary */}
           {career && (
-            <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-4 space-y-3">
+            <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 text-emerald-400" />
-                  <h3 className="text-sm font-bold text-white">Career Summary</h3>
+                  <ShieldCheck className="h-4 w-4 text-black" />
+                  <h3 className="text-sm font-bold text-black">Career Summary</h3>
                 </div>
                 {career.rating !== null && (
                   <Badge className="tabular-nums">Rating: {career.rating}/100</Badge>
@@ -183,27 +176,27 @@ export default function ProfilePage() {
               </div>
 
               <div className="grid grid-cols-4 gap-2 text-center">
-                <div className="rounded-xl bg-[#0B0E12] border border-[#1E242E] p-2.5">
-                  <p className="text-base font-bold tabular-nums text-white">{career.matches}</p>
-                  <p className="text-[10px] text-zinc-400">Matches</p>
+                <div className="rounded-xl bg-white border border-zinc-200 p-2.5">
+                  <p className="text-base font-bold tabular-nums text-black">{career.matches}</p>
+                  <p className="text-[10px] text-zinc-500">Matches</p>
                 </div>
-                <div className="rounded-xl bg-[#0B0E12] border border-[#1E242E] p-2.5">
-                  <p className="text-base font-bold tabular-nums text-emerald-400">
+                <div className="rounded-xl bg-white border border-zinc-200 p-2.5">
+                  <p className="text-base font-bold tabular-nums text-black">
                     {career.runs}
                   </p>
-                  <p className="text-[10px] text-zinc-400">Runs</p>
+                  <p className="text-[10px] text-zinc-500">Runs</p>
                 </div>
-                <div className="rounded-xl bg-[#0B0E12] border border-[#1E242E] p-2.5">
-                  <p className="text-base font-bold tabular-nums text-amber-300">
+                <div className="rounded-xl bg-white border border-zinc-200 p-2.5">
+                  <p className="text-base font-bold tabular-nums text-black">
                     {career.wickets}
                   </p>
-                  <p className="text-[10px] text-zinc-400">Wickets</p>
+                  <p className="text-[10px] text-zinc-500">Wickets</p>
                 </div>
-                <div className="rounded-xl bg-[#0B0E12] border border-[#1E242E] p-2.5">
-                  <p className="text-base font-bold tabular-nums text-zinc-100">
+                <div className="rounded-xl bg-white border border-zinc-200 p-2.5">
+                  <p className="text-base font-bold tabular-nums text-black">
                     {career.strikeRate}
                   </p>
-                  <p className="text-[10px] text-zinc-400">Strike Rate</p>
+                  <p className="text-[10px] text-zinc-500">Strike Rate</p>
                 </div>
               </div>
 
@@ -213,9 +206,9 @@ export default function ProfilePage() {
                   return (
                     <span
                       key={sd.id}
-                      className="rounded-lg border border-[#252C38] bg-[#0B0E12] px-2.5 py-1 text-xs text-zinc-300"
+                      className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs text-zinc-700"
                     >
-                      {sd.label}: <strong className="text-emerald-400">{data.runs}r</strong>
+                      {sd.label}: <strong className="text-black">{data.runs}r</strong>
                     </span>
                   );
                 })}
@@ -233,28 +226,28 @@ export default function ProfilePage() {
       </div>
 
       {/* Help & Support — App Tour */}
-      <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-4 space-y-3">
+      <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-3">
         <div className="flex items-center gap-2">
-          <HelpCircle className="h-4 w-4 text-emerald-400" />
-          <h3 className="text-sm font-bold text-white">Help & Support</h3>
+          <HelpCircle className="h-4 w-4 text-black" />
+          <h3 className="text-sm font-bold text-black">Help & Support</h3>
         </div>
-        <p className="text-xs text-zinc-400">
+        <p className="text-xs text-zinc-500">
           Need a quick refresher on ScoreIt navigation, scoring, or analytics?
         </p>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" onClick={() => setTourOpen(true)}>
-            <Sparkles className="h-3.5 w-3.5 text-emerald-400" /> Take App Tour Again
+            <Sparkles className="h-3.5 w-3.5 text-black" /> Take App Tour Again
           </Button>
         </div>
       </div>
 
       {/* Administration & Permissions Panel (Admins Only) */}
       {isAdmin && (
-        <div className="rounded-2xl border border-emerald-500/30 bg-[#11151B] p-4 space-y-4">
+        <div className="rounded-2xl border border-zinc-300 bg-white p-4 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Shield className="h-4 w-4 text-emerald-400" />
-              <h3 className="text-sm font-bold text-white">Administration & Permissions</h3>
+              <Shield className="h-4 w-4 text-black" />
+              <h3 className="text-sm font-bold text-black">Administration & Permissions</h3>
             </div>
             {pendingResetRequests.length > 0 && (
               <Badge variant="amber" className="text-[10px]">
@@ -262,24 +255,24 @@ export default function ProfilePage() {
               </Badge>
             )}
           </div>
-          {errorMsg && <p className="text-xs text-red-400">{errorMsg}</p>}
-          {adminActionMsg && <p className="text-xs text-emerald-300">{adminActionMsg}</p>}
+          {errorMsg && <p className="text-xs text-red-600">{errorMsg}</p>}
+          {adminActionMsg && <p className="text-xs text-zinc-800">{adminActionMsg}</p>}
 
           {/* PIN Reset Requests from Forgot PIN */}
           {pendingResetRequests.length > 0 && (
-            <div className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
-              <p className="text-xs font-semibold text-amber-300">
+            <div className="space-y-2 rounded-xl border border-zinc-300 bg-zinc-100 p-3">
+              <p className="text-xs font-semibold text-black">
                 Pending Forgot-PIN Reset Requests
               </p>
               <div className="space-y-1.5">
                 {pendingResetRequests.map((req) => (
                   <div
                     key={req.id}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-[#222834] bg-[#0B0E12] px-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs"
                   >
                     <div className="min-w-0">
-                      <p className="font-semibold text-zinc-100 truncate">{req.playerName}</p>
-                      <p className="text-[11px] text-zinc-400">{req.phone}</p>
+                      <p className="font-semibold text-zinc-900 truncate">{req.playerName}</p>
+                      <p className="text-[11px] text-zinc-500">{req.phone}</p>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <Button
@@ -305,7 +298,7 @@ export default function ProfilePage() {
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="h-7 px-2 text-[11px] text-zinc-400"
+                        className="h-7 px-2 text-[11px] text-zinc-500"
                         onClick={async () => {
                           setErrorMsg(null);
                           try {
@@ -328,14 +321,14 @@ export default function ProfilePage() {
 
           {/* Role-by-Role Assignment (Role -> Select Player Dropdown) */}
           <div className="space-y-3">
-            <p className="text-xs font-semibold text-zinc-300">Assign Roles to Players</p>
+            <p className="text-xs font-semibold text-zinc-700">Assign Roles to Players</p>
 
             {/* Role: Scorer */}
-            <div className="rounded-xl border border-[#1E242E] bg-[#0B0E12] p-3 space-y-2.5">
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <p className="text-xs font-bold text-emerald-300">Scorer Role</p>
-                  <p className="text-[11px] text-zinc-400">
+                  <p className="text-xs font-bold text-black">Scorer Role</p>
+                  <p className="text-[11px] text-zinc-500">
                     Can score live matches when assigned to a team
                   </p>
                 </div>
@@ -357,7 +350,7 @@ export default function ProfilePage() {
                       );
                     }
                   }}
-                  className="h-8 rounded-lg border border-[#2A313E] bg-[#141922] px-2.5 text-xs text-zinc-100 max-w-[180px]"
+                  className="h-8 rounded-lg border border-zinc-200 bg-zinc-100 px-2.5 text-xs text-zinc-900 max-w-[180px]"
                   aria-label="Assign Scorer player"
                 >
                   <option value="">
@@ -377,13 +370,13 @@ export default function ProfilePage() {
                   {scorerProfiles.map((sp) => (
                     <span
                       key={sp.id}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs text-emerald-200"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-zinc-100 px-2.5 py-1 text-xs text-zinc-800"
                     >
                       {sp.fullName}
                       <button
                         type="button"
                         onClick={() => void updateProfileRole(sp.id, 'player')}
-                        className="text-zinc-400 hover:text-red-300 font-bold cursor-pointer"
+                        className="text-zinc-500 hover:text-red-600 font-bold cursor-pointer"
                         title={`Remove Scorer role from ${sp.fullName}`}
                         aria-label={`Remove Scorer role from ${sp.fullName}`}
                       >
@@ -393,16 +386,16 @@ export default function ProfilePage() {
                   ))}
                 </div>
               ) : (
-                <p className="text-[11px] text-zinc-500">No extra global scorers assigned.</p>
+                <p className="text-[11px] text-zinc-9500">No extra global scorers assigned.</p>
               )}
             </div>
 
             {/* Role: Admin */}
-            <div className="rounded-xl border border-[#1E242E] bg-[#0B0E12] p-3 space-y-2.5">
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <p className="text-xs font-bold text-white">Admin Role</p>
-                  <p className="text-[11px] text-zinc-400">
+                  <p className="text-xs font-bold text-black">Admin Role</p>
+                  <p className="text-[11px] text-zinc-500">
                     Full access to matches, players &amp; PIN resets
                   </p>
                 </div>
@@ -424,7 +417,7 @@ export default function ProfilePage() {
                       );
                     }
                   }}
-                  className="h-8 rounded-lg border border-[#2A313E] bg-[#141922] px-2.5 text-xs text-zinc-100 max-w-[180px]"
+                  className="h-8 rounded-lg border border-zinc-200 bg-zinc-100 px-2.5 text-xs text-zinc-900 max-w-[180px]"
                   aria-label="Assign Admin player"
                 >
                   <option value="">
@@ -450,13 +443,13 @@ export default function ProfilePage() {
                 {extraAdminProfiles.map((ap) => (
                   <span
                     key={ap.id}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A313E] bg-[#141922] px-2.5 py-1 text-xs text-zinc-200"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-100 px-2.5 py-1 text-xs text-zinc-800"
                   >
                     {ap.fullName}
                     <button
                       type="button"
                       onClick={() => void updateProfileRole(ap.id, 'player')}
-                      className="text-zinc-400 hover:text-red-300 font-bold cursor-pointer"
+                      className="text-zinc-500 hover:text-red-600 font-bold cursor-pointer"
                       title={`Remove Admin role from ${ap.fullName}`}
                       aria-label={`Remove Admin role from ${ap.fullName}`}
                     >
@@ -469,25 +462,25 @@ export default function ProfilePage() {
           </div>
 
           <div className="space-y-2">
-            <p className="text-xs font-semibold text-zinc-300">Manage Matches</p>
+            <p className="text-xs font-semibold text-zinc-700">Manage Matches</p>
             <div className="space-y-1.5 max-h-48 overflow-y-auto">
               {state.matches.map((m) => {
                 const scorers = getMatchScorerNames(m);
                 return (
                   <div
                     key={m.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-[#1E242E] bg-[#0B0E12] px-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs"
                   >
                     <div className="min-w-0">
                       <Link
                         href={`/matches/${m.id}`}
-                        className="font-semibold text-zinc-100 hover:text-emerald-300 truncate block"
+                        className="font-semibold text-zinc-900 hover:text-black truncate block"
                       >
                         {m.matchName || 'Match'}
                       </Link>
-                      <p className="text-[11px] text-zinc-400">
+                      <p className="text-[11px] text-zinc-500">
                         {m.status} • {m.deliveries.length} balls • Scorer:{' '}
-                        <span className="text-emerald-300">
+                        <span className="text-zinc-800">
                           {scorers.length > 0 ? scorers.join(', ') : 'Admin Only'}
                         </span>
                       </p>
@@ -495,7 +488,7 @@ export default function ProfilePage() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-7 px-2 text-red-400 hover:text-red-300 shrink-0"
+                      className="h-7 px-2 text-red-600 hover:text-red-600 shrink-0"
                       aria-label={`Delete match ${m.matchName || m.id}`}
                       onClick={() => setDeletingMatchTarget(m)}
                     >
@@ -508,18 +501,18 @@ export default function ProfilePage() {
           </div>
 
           <div className="space-y-2">
-            <p className="text-xs font-semibold text-zinc-300">
+            <p className="text-xs font-semibold text-zinc-700">
               Manage Players ({state.players.length})
             </p>
             <div className="space-y-1.5 max-h-48 overflow-y-auto">
               {state.players.map((pl) => (
                 <div
                   key={pl.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-[#1E242E] bg-[#0B0E12] px-3 py-2 text-xs"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs"
                 >
                   <div className="min-w-0">
-                    <p className="font-semibold text-zinc-100 truncate">{pl.fullName}</p>
-                    <p className="text-[11px] text-zinc-400">
+                    <p className="font-semibold text-zinc-900 truncate">{pl.fullName}</p>
+                    <p className="text-[11px] text-zinc-500">
                       {pl.playerUid} {pl.phone ? `• ${pl.phone}` : ''}
                     </p>
                   </div>
@@ -550,7 +543,7 @@ export default function ProfilePage() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-7 px-2 text-red-400 hover:text-red-300 shrink-0"
+                      className="h-7 px-2 text-red-600 hover:text-red-600 shrink-0"
                       aria-label={`Delete ${pl.fullName}`}
                       onClick={() => setDeletingPlayerTarget(pl)}
                     >
@@ -598,10 +591,10 @@ export default function ProfilePage() {
       )}
 
       {mode === 'local_dev' && (
-        <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-4 flex items-center justify-between gap-3">
+        <div className="rounded-2xl border border-zinc-200 bg-white p-4 flex items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold text-zinc-200">Reset Local Demo Data</p>
-            <p className="text-[11px] text-zinc-400">
+            <p className="text-xs font-semibold text-zinc-800">Reset Local Demo Data</p>
+            <p className="text-[11px] text-zinc-500">
               Restores initial 12 colony players and sample match in IndexedDB.
             </p>
           </div>

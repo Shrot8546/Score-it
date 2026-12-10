@@ -120,7 +120,7 @@ export function PlayerSelectorPanel({
       {/* Top Search & Quick Add Guest */}
       <div className="flex flex-col sm:flex-row gap-2">
         <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-9500" />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -142,24 +142,24 @@ export function PlayerSelectorPanel({
       </div>
 
       {guestNotice && (
-        <div className="flex items-center justify-between rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+        <div className="flex items-center justify-between rounded-xl border border-zinc-300 bg-zinc-100 px-3 py-2 text-xs text-zinc-800">
           <span>{guestNotice}</span>
-          <button type="button" onClick={() => setGuestNotice(null)} className="text-amber-300">
+          <button type="button" onClick={() => setGuestNotice(null)} className="text-zinc-500 hover:text-black">
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
       )}
 
       {/* Selected Players Live Strip */}
-      <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-3.5 space-y-2.5">
+      <div className="rounded-2xl border border-zinc-200 bg-white p-3.5 space-y-2.5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Users className="h-4 w-4 text-emerald-400" />
-            <span className="text-xs font-semibold text-zinc-100">
+            <Users className="h-4 w-4 text-zinc-800" />
+            <span className="text-xs font-semibold text-zinc-900">
               Available Today ({selectedList.length})
             </span>
           </div>
-          <div className="flex items-center gap-1.5 text-[11px] text-zinc-400">
+          <div className="flex items-center gap-1.5 text-[11px] text-zinc-500">
             <span>{selectedPlayerIds.size} registered</span>
             <span>•</span>
             <span>{selectedGuestIds.size} guests</span>
@@ -167,7 +167,7 @@ export function PlayerSelectorPanel({
         </div>
 
         {selectedList.length === 0 ? (
-          <p className="text-xs text-zinc-500 py-1">
+          <p className="text-xs text-zinc-9500 py-1">
             Tap players below or add a guest to mark who is playing today.
           </p>
         ) : (
@@ -180,8 +180,8 @@ export function PlayerSelectorPanel({
                 className={cn(
                   'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer',
                   item.isGuest
-                    ? 'border-amber-500/35 bg-amber-500/12 text-amber-200 hover:bg-amber-500/20'
-                    : 'border-emerald-500/35 bg-emerald-500/12 text-emerald-200 hover:bg-emerald-500/20'
+                    ? 'border-zinc-300 bg-zinc-100 text-zinc-800 hover:bg-zinc-200'
+                    : 'border-black/30 bg-zinc-100 text-black hover:bg-zinc-200'
                 )}
               >
                 <span>{item.name}</span>
@@ -194,19 +194,19 @@ export function PlayerSelectorPanel({
       </div>
 
       {/* Searchable Registered Players List */}
-      <div className="rounded-2xl border border-[#222834] bg-[#11151B] divide-y divide-[#1B2029] overflow-hidden">
-        <div className="px-3.5 py-2.5 bg-[#0E1217] flex items-center justify-between">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+      <div className="rounded-2xl border border-zinc-200 bg-white divide-y divide-zinc-200 overflow-hidden">
+        <div className="px-3.5 py-2.5 bg-zinc-100 flex items-center justify-between">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
             Registered Colony Players ({filteredPlayers.length})
           </span>
         </div>
 
         {filteredPlayers.length === 0 ? (
-          <div className="p-6 text-center text-xs text-zinc-400">
+          <div className="p-6 text-center text-xs text-zinc-500">
             No registered players matched &ldquo;{query}&rdquo;. Use &ldquo;Add Guest Player&rdquo; if they are new today.
           </div>
         ) : (
-          <div className="max-h-[340px] overflow-y-auto divide-y divide-[#1B2029]">
+          <div className="max-h-[340px] overflow-y-auto divide-y divide-zinc-200">
             {filteredPlayers.map((p) => {
               const isSelected = selectedPlayerIds.has(p.id);
               return (
@@ -216,7 +216,7 @@ export function PlayerSelectorPanel({
                   onClick={() => onTogglePlayer({ playerId: p.id })}
                   className={cn(
                     'w-full flex items-center justify-between gap-3 px-3.5 py-3 text-left transition-colors cursor-pointer',
-                    isSelected ? 'bg-emerald-500/10' : 'hover:bg-[#161B23]'
+                    isSelected ? 'bg-zinc-100' : 'hover:bg-white'
                   )}
                 >
                   <div className="flex items-center gap-3 min-w-0">
@@ -224,20 +224,20 @@ export function PlayerSelectorPanel({
                       className={cn(
                         'h-9 w-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0 border',
                         isSelected
-                          ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
-                          : 'bg-[#181D26] text-zinc-300 border-[#293140]'
+                          ? 'bg-black text-white border-black'
+                          : 'bg-zinc-100 text-zinc-700 border-zinc-200'
                       )}
                     >
                       {getInitials(p.fullName)}
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <p className="text-sm font-semibold text-zinc-100 truncate">{p.fullName}</p>
+                        <p className="text-sm font-semibold text-zinc-900 truncate">{p.fullName}</p>
                         <Badge variant="outline" className="text-[10px] px-1.5 py-0">
                           {p.playerUid}
                         </Badge>
                       </div>
-                      <p className="text-xs text-zinc-400 tabular-nums mt-0.5">
+                      <p className="text-xs text-zinc-500 tabular-nums mt-0.5">
                         {maskPhone(p.phone)}
                       </p>
                     </div>
@@ -246,8 +246,8 @@ export function PlayerSelectorPanel({
                     className={cn(
                       'h-6 w-6 rounded-lg border flex items-center justify-center shrink-0 transition-colors',
                       isSelected
-                        ? 'bg-emerald-500 border-emerald-400 text-zinc-950'
-                        : 'border-[#333C4D] bg-[#0B0E12]'
+                        ? 'bg-black border-black text-white'
+                        : 'border-zinc-300 bg-white'
                     )}
                   >
                     {isSelected && <Check className="h-4 w-4 stroke-[3]" />}
@@ -305,7 +305,7 @@ export function PlayerSelectorPanel({
                 placeholder="e.g. rahul@example.com"
               />
             </div>
-            {guestError && <p className="text-xs text-red-400">{guestError}</p>}
+            {guestError && <p className="text-xs text-red-600">{guestError}</p>}
             <div className="flex gap-2 pt-2">
               <Button
                 type="button"

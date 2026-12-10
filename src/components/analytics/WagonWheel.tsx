@@ -136,18 +136,18 @@ export function WagonWheel({ deliveries, match, title = 'Wagon Wheel & Shot Heat
   const cy = 160;
 
   return (
-    <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-4 space-y-3">
+    <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-bold text-zinc-100">{title}</h4>
+        <h4 className="text-sm font-bold text-zinc-900">{title}</h4>
         <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-          <span className="inline-flex items-center gap-1 text-zinc-300">
-            <span className="h-2 w-2 rounded-full bg-zinc-400" /> 1-3r
+          <span className="inline-flex items-center gap-1 text-zinc-500">
+            <span className="h-2 w-2 rounded-full bg-zinc-500" /> 1-3r
           </span>
-          <span className="inline-flex items-center gap-1 text-sky-300">
-            <span className="h-2 w-2 rounded-full bg-sky-400" /> 4s
+          <span className="inline-flex items-center gap-1 text-zinc-800">
+            <span className="h-2 w-2 rounded-full bg-zinc-300" /> 4s
           </span>
-          <span className="inline-flex items-center gap-1 text-emerald-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" /> 6s
+          <span className="inline-flex items-center gap-1 text-black">
+            <span className="h-2 w-2 rounded-full bg-white" /> 6s
           </span>
         </div>
       </div>
@@ -159,7 +159,7 @@ export function WagonWheel({ deliveries, match, title = 'Wagon Wheel & Shot Heat
             <select
               value={inningsFilter}
               onChange={(e) => setInningsFilter(e.target.value)}
-              className="h-8 rounded-lg border border-[#272E3B] bg-[#0B0E12] px-2.5 text-xs text-zinc-200"
+              className="h-8 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 text-xs text-zinc-800"
               aria-label="Filter wagon wheel by innings"
             >
               <option value="all">All Innings</option>
@@ -178,7 +178,7 @@ export function WagonWheel({ deliveries, match, title = 'Wagon Wheel & Shot Heat
             <select
               value={batterFilter}
               onChange={(e) => setBatterFilter(e.target.value)}
-              className="h-8 rounded-lg border border-[#272E3B] bg-[#0B0E12] px-2.5 text-xs text-zinc-200"
+              className="h-8 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 text-xs text-zinc-800"
               aria-label="Filter wagon wheel by batter"
             >
               <option value="all">All Batters</option>
@@ -193,20 +193,20 @@ export function WagonWheel({ deliveries, match, title = 'Wagon Wheel & Shot Heat
       )}
 
       {filteredDeliveries.length === 0 ? (
-        <p className="text-xs text-zinc-500 py-6 text-center">
+        <p className="text-xs text-zinc-9500 py-6 text-center">
           No scoring shots recorded for this filter yet.
         </p>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
           <svg viewBox="0 0 320 320" className="w-full max-w-[280px] mx-auto select-none">
-            <circle cx={cx} cy={cy} r={148} fill="#09120E" stroke="#1E382C" strokeWidth="2" />
+            <circle cx={cx} cy={cy} r={148} fill="#FAFAFA" stroke="#3F3F46" strokeWidth="2" />
             <circle
               cx={cx}
               cy={cy}
               r={92}
               fill="none"
-              stroke="#10B981"
-              strokeOpacity="0.2"
+              stroke="#52525B"
+              strokeOpacity="0.5"
               strokeDasharray="4 4"
             />
 
@@ -224,9 +224,9 @@ export function WagonWheel({ deliveries, match, title = 'Wagon Wheel & Shot Heat
                 >
                   <path
                     d={wedgePath(cx, cy, 26, 146, z.startDeg, z.endDeg)}
-                    fill={heat > 0 ? '#10B981' : '#121916'}
-                    fillOpacity={heat > 0 ? 0.12 + heat * 0.45 : 0.45}
-                    stroke={isSelected ? '#34D399' : '#203129'}
+                    fill={heat > 0 ? '#FFFFFF' : '#F4F4F5'}
+                    fillOpacity={heat > 0 ? 0.08 + heat * 0.28 : 0.45}
+                    stroke={isSelected ? '#FFFFFF' : '#27272A'}
                     strokeWidth={isSelected ? '2' : '1'}
                   />
                   <text
@@ -234,7 +234,7 @@ export function WagonWheel({ deliveries, match, title = 'Wagon Wheel & Shot Heat
                     y={labelPos.y}
                     textAnchor="middle"
                     dominantBaseline="central"
-                    fill={heat > 0 ? '#E4E4E7' : '#71717A'}
+                    fill={heat > 0 ? '#18181B' : '#71717A'}
                     fontSize="8.5"
                     fontWeight="700"
                   >
@@ -248,7 +248,7 @@ export function WagonWheel({ deliveries, match, title = 'Wagon Wheel & Shot Heat
             {shotRays.map((ray) => {
               const end = polar(cx, cy, ray.radius, ray.angle);
               const dim = activeZone !== null && activeZone !== ray.dir;
-              const stroke = ray.isSix ? '#10B981' : ray.isFour ? '#38BDF8' : '#F59E0B';
+              const stroke = ray.isSix ? '#FFFFFF' : ray.isFour ? '#3F3F46' : '#71717A';
               return (
                 <g key={ray.id} opacity={dim ? 0.18 : 0.9}>
                   <line
@@ -266,7 +266,7 @@ export function WagonWheel({ deliveries, match, title = 'Wagon Wheel & Shot Heat
             })}
 
             {/* Center pitch */}
-            <rect x={cx - 5} y={cy - 16} width="10" height="32" rx="2" fill="#927A5B" />
+            <rect x={cx - 5} y={cy - 16} width="10" height="32" rx="2" fill="#52525B" />
             <circle cx={cx} cy={cy} r="3" fill="#F4F4F5" />
           </svg>
 
@@ -283,13 +283,13 @@ export function WagonWheel({ deliveries, match, title = 'Wagon Wheel & Shot Heat
                   className={cn(
                     'w-full flex items-center justify-between rounded-xl border px-3 py-1.5 text-xs transition-colors cursor-pointer',
                     activeZone === sd.id
-                      ? 'border-emerald-500 bg-emerald-500/15 text-emerald-200'
-                      : 'border-[#202632] bg-[#0B0E12] text-zinc-200'
+                      ? 'border-black bg-zinc-100 text-black'
+                      : 'border-zinc-200 bg-white text-zinc-800'
                   )}
                 >
                   <span className="font-medium">{sd.label}</span>
-                  <span className="tabular-nums text-zinc-400">
-                    <strong className="text-emerald-400">{st.runs}r</strong> ({st.count} shots
+                  <span className="tabular-nums text-zinc-500">
+                    <strong className="text-black">{st.runs}r</strong> ({st.count} shots
                     {st.fours > 0 ? ` • ${st.fours}×4` : ''}
                     {st.sixes > 0 ? ` • ${st.sixes}×6` : ''})
                   </span>
@@ -297,7 +297,7 @@ export function WagonWheel({ deliveries, match, title = 'Wagon Wheel & Shot Heat
               );
             })}
             {zoneStats.skippedCount > 0 && (
-              <div className="flex items-center justify-between rounded-xl border border-[#202632] bg-[#0B0E12] px-3 py-1.5 text-xs text-zinc-400">
+              <div className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs text-zinc-500">
                 <span>Skipped / Unknown</span>
                 <span className="tabular-nums">
                   {zoneStats.skippedRuns}r ({zoneStats.skippedCount} shots)

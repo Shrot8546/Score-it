@@ -57,7 +57,7 @@ import {
   saveSyncConfig,
   clearAllSyncEvents,
 } from '@/lib/storage/dexieDb';
-import { formatOvers, generateId, normalizePhone } from '@/lib/utils';
+import { formatOvers, generateId, nextUidNumber, normalizePhone } from '@/lib/utils';
 
 const LEGACY_LOCAL_STORAGE_KEY = 'colony_cricket_scorer_db_v1';
 const SESSION_PROFILE_KEY = 'scoreit_active_profile_id';
@@ -213,6 +213,14 @@ interface AppStoreContextValue {
   ) => Promise<void>;
   setTeamCaptain: (matchId: string, teamId: string, teamPlayerId: string) => Promise<void>;
   assignMatchScorers: (matchId: string, scorers: MatchAssignedScorer[]) => Promise<void>;
+  fetchServerRoster: () => Promise<{
+    players: RegisteredPlayer[];
+    guestPlayers: GuestPlayer[];
+  }>;
+  commitMatchSetupStep: (params: {
+    match: MatchRecord;
+    newGuests?: GuestPlayer[];
+  }) => Promise<{ match: MatchRecord; guests: GuestPlayer[] }>;
   setToss: (
     matchId: string,
     params: { tossWinnerTeamId: string; tossDecision: 'bat' | 'bowl' }
@@ -271,17 +279,6 @@ interface AppStoreContextValue {
 }
 
 const AppStoreContext = createContext<AppStoreContextValue | null>(null);
-
-function nextUidNumber(existing: string[], prefix: string, start: number): string {
-  let maxNum = start - 1;
-  for (const uid of existing) {
-    if (uid.startsWith(prefix)) {
-      const n = parseInt(uid.slice(prefix.length), 10);
-      if (!Number.isNaN(n) && n > maxNum) maxNum = n;
-    }
-  }
-  return `${prefix}${maxNum + 1}`;
-}
 
 function assertCanScoreMatchForState(
   curState: AppDatabaseState,
@@ -352,7 +349,10 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   }, [syncSettings]);
 
   const liveChannelRef = useRef<ReturnType<NonNullable<ReturnType<typeof getSupabaseBrowserClient>>['channel']> | null>(null);
+  const lastLocalMutationAtRef = useRef<number>(0);
+  const lastLiveRefreshAtRef = useRef<number>(0);
   const broadcastLiveSync = useCallback(() => {
+    lastLocalMutationAtRef.current = Date.now();
     try {
       void liveChannelRef.current?.send({
         type: 'broadcast',
@@ -774,7 +774,14 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
 
       try {
         const [loaded, pendingQueue] = await Promise.all([
-          fetchSupabaseState(supabase),
+          liveSnap?.authenticated
+            ? Promise.resolve({
+                profiles: liveSnap.profiles ?? [],
+                players: liveSnap.players ?? [],
+                guestPlayers: liveSnap.guestPlayers ?? [],
+                matches: liveSnap.matches ?? [],
+              })
+            : fetchSupabaseState(supabase),
           getPendingOrFailedSyncEvents(),
         ]);
         if (!cancelled) {
@@ -922,25 +929,40 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     if (typeof window === 'undefined') return;
 
     let debounceTimer: number | null = null;
-    const scheduleLiveRefresh = () => {
+    const scheduleLiveRefresh = (fromRealtime = false) => {
+      if (!stateRef.current.activeProfileId) return;
+      const now = Date.now();
+      // Ignore postgres_changes echoes from our own local mutations within 2.5s
+      if (fromRealtime && now - lastLocalMutationAtRef.current < 2500) {
+        return;
+      }
+      // Throttle repeated focus/visibility refreshes within 5s
+      if (!fromRealtime && now - lastLiveRefreshAtRef.current < 5000) {
+        return;
+      }
       if (debounceTimer !== null) window.clearTimeout(debounceTimer);
       debounceTimer = window.setTimeout(() => {
+        lastLiveRefreshAtRef.current = Date.now();
         void refreshLiveState();
-      }, 250);
+      }, 450);
     };
 
-    const onFocus = () => scheduleLiveRefresh();
+    const onFocus = () => scheduleLiveRefresh(false);
     const onVis = () => {
-      if (document.visibilityState === 'visible') scheduleLiveRefresh();
+      if (document.visibilityState === 'visible') scheduleLiveRefresh(false);
     };
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVis);
 
-    const livePollId = window.setInterval(() => {
-      if (document.visibilityState === 'visible' && stateRef.current.activeProfileId) {
-        void refreshLiveState();
-      }
-    }, 4500);
+    // Only use a gentle 30s fallback poll in local_dev mode; Supabase mode uses Realtime
+    const livePollId =
+      mode === 'local_dev'
+        ? window.setInterval(() => {
+            if (document.visibilityState === 'visible' && stateRef.current.activeProfileId) {
+              void refreshLiveState();
+            }
+          }, 30000)
+        : null;
 
     let cleanupChannel: (() => void) | undefined;
     if (mode === 'supabase') {
@@ -973,7 +995,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
             }
           )
           .on('broadcast', { event: 'live-update' }, () => {
-            scheduleLiveRefresh();
+            scheduleLiveRefresh(true);
           });
 
         const watchedTables = [
@@ -992,7 +1014,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         ];
         for (const tbl of watchedTables) {
           channel.on('postgres_changes', { event: '*', schema: 'public', table: tbl }, () => {
-            scheduleLiveRefresh();
+            scheduleLiveRefresh(true);
           });
         }
 
@@ -1008,7 +1030,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     return () => {
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVis);
-      window.clearInterval(livePollId);
+      if (livePollId !== null) window.clearInterval(livePollId);
       if (debounceTimer !== null) window.clearTimeout(debounceTimer);
       cleanupChannel?.();
     };
@@ -2108,6 +2130,80 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       return json;
     },
     []
+  );
+
+  const fetchServerRoster = useCallback(async () => {
+    const res = await fetch('/api/state', { cache: 'no-store' });
+    const json = (await res.json()) as {
+      ok?: boolean;
+      players?: RegisteredPlayer[];
+      guestPlayers?: GuestPlayer[];
+      error?: string;
+    };
+    if (!res.ok) {
+      throw new Error(json.error ?? 'Failed to load player roster from server.');
+    }
+    const players = json.players ?? [];
+    const guestPlayers = json.guestPlayers ?? [];
+    commitState((prev) => ({
+      ...prev,
+      players,
+      guestPlayers,
+    }));
+    return { players, guestPlayers };
+  }, [commitState]);
+
+  const commitMatchSetupStep = useCallback(
+    async (params: { match: MatchRecord; newGuests?: GuestPlayer[] }) => {
+      const actor = assertIsAdminForState(stateRef.current);
+      const res = await fetch('/api/matches/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          actorProfileId: actor.id,
+          match: params.match,
+          newGuests: params.newGuests ?? [],
+        }),
+      });
+      const json = (await res.json()) as {
+        ok: boolean;
+        error?: string;
+        match?: MatchRecord;
+        guest?: GuestPlayer | null;
+        guests?: GuestPlayer[];
+      };
+      if (!res.ok || !json.ok || !json.match) {
+        throw new Error(json.error ?? 'Failed to save match step on server.');
+      }
+
+      const confirmedMatch = json.match;
+      const confirmedGuests =
+        json.guests && json.guests.length > 0
+          ? json.guests
+          : json.guest
+            ? [json.guest]
+            : [];
+
+      commitState((prev) => {
+        const nextGuests = [...prev.guestPlayers];
+        for (const g of confirmedGuests) {
+          const idx = nextGuests.findIndex((x) => x.id === g.id);
+          if (idx >= 0) nextGuests[idx] = g;
+          else nextGuests.unshift(g);
+        }
+        return {
+          ...prev,
+          guestPlayers: nextGuests,
+          matches: prev.matches.some((m) => m.id === confirmedMatch.id)
+            ? prev.matches.map((m) => (m.id === confirmedMatch.id ? confirmedMatch : m))
+            : [confirmedMatch, ...prev.matches],
+        };
+      });
+      broadcastLiveSync();
+
+      return { match: confirmedMatch, guests: confirmedGuests };
+    },
+    [commitState, broadcastLiveSync]
   );
 
   const updateMatchMeta = useCallback(
@@ -3388,6 +3484,8 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     assignTeams,
     setTeamCaptain,
     assignMatchScorers,
+    fetchServerRoster,
+    commitMatchSetupStep,
     setToss,
     updateMatchRules,
     updateMatchRulesMidMatch,

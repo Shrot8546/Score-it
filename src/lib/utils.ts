@@ -104,3 +104,14 @@ export function formatShortDate(iso: string | null | undefined): string {
     return iso.slice(0, 10);
   }
 }
+
+export function nextUidNumber(existing: string[], prefix: string, start: number): string {
+  let maxNum = start - 1;
+  for (const uid of existing) {
+    if (uid.startsWith(prefix)) {
+      const n = parseInt(uid.slice(prefix.length), 10);
+      if (!Number.isNaN(n) && n > maxNum) maxNum = n;
+    }
+  }
+  return `${prefix}${maxNum + 1}`;
+}

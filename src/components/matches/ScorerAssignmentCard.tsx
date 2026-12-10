@@ -18,7 +18,13 @@ interface ScorerCandidate {
   teamSide: TeamSide | null;
 }
 
-export function ScorerAssignmentCard({ match }: { match: MatchRecord }) {
+export function ScorerAssignmentCard({
+  match,
+  onLocalChange,
+}: {
+  match: MatchRecord;
+  onLocalChange?: (scorers: MatchAssignedScorer[]) => void;
+}) {
   const { state, activeProfile, assignMatchScorers } = useAppStore();
   const [activeSide, setActiveSide] = useState<TeamSide>('A');
   const [query, setQuery] = useState('');
@@ -147,7 +153,11 @@ export function ScorerAssignmentCard({ match }: { match: MatchRecord }) {
           ]
         : keepOther;
 
-      await assignMatchScorers(match.id, next);
+      if (onLocalChange) {
+        onLocalChange(next);
+      } else {
+        await assignMatchScorers(match.id, next);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to assign scorer.');
     } finally {
@@ -156,14 +166,14 @@ export function ScorerAssignmentCard({ match }: { match: MatchRecord }) {
   };
 
   return (
-    <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-4 space-y-3">
+    <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-3">
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="flex items-center gap-2">
-            <UserCog className="h-4 w-4 text-emerald-400" />
-            <h3 className="text-sm font-bold text-white">Team Scorers (1 per Team)</h3>
+            <UserCog className="h-4 w-4 text-zinc-800" />
+            <h3 className="text-sm font-bold text-black">Team Scorers (1 per Team)</h3>
           </div>
-          <p className="text-xs text-zinc-400 mt-0.5">
+          <p className="text-xs text-zinc-500 mt-0.5">
             {isAdmin
               ? 'Assign 1 scorer for each team. Everyone else can only spectate.'
               : 'View-only mode — only Admin or the assigned team scorers can score.'}
@@ -189,18 +199,18 @@ export function ScorerAssignmentCard({ match }: { match: MatchRecord }) {
             className={cn(
               'rounded-xl border px-3 py-2.5 flex items-center justify-between gap-2 text-xs',
               isAdmin && activeSide === slot.side
-                ? 'border-emerald-500 bg-emerald-500/10'
-                : 'border-[#252C38] bg-[#0B0E12]'
+                ? 'border-black bg-zinc-100'
+                : 'border-zinc-200 bg-white'
             )}
           >
             <div
               className={cn('min-w-0 flex-1', isAdmin && 'cursor-pointer')}
               onClick={() => isAdmin && setActiveSide(slot.side)}
             >
-              <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
                 {slot.label} Scorer
               </p>
-              <p className="font-semibold text-white truncate mt-0.5">
+              <p className="font-semibold text-black truncate mt-0.5">
                 {slot.scorer ? slot.scorer.name : 'Unassigned'}
               </p>
             </div>
@@ -209,7 +219,7 @@ export function ScorerAssignmentCard({ match }: { match: MatchRecord }) {
                 type="button"
                 disabled={saving}
                 onClick={() => void selectScorerForSide(slot.side, null)}
-                className="h-7 w-7 rounded-lg border border-[#2A313E] bg-[#141922] flex items-center justify-center text-zinc-400 hover:text-red-300 cursor-pointer shrink-0"
+                className="h-7 w-7 rounded-lg border border-zinc-200 bg-zinc-100 flex items-center justify-center text-zinc-500 hover:text-red-600 cursor-pointer shrink-0"
                 title={`Remove ${slot.label} scorer`}
               >
                 <X className="h-3.5 w-3.5" />
@@ -218,7 +228,7 @@ export function ScorerAssignmentCard({ match }: { match: MatchRecord }) {
               <button
                 type="button"
                 onClick={() => setActiveSide(slot.side)}
-                className="text-[11px] font-semibold text-emerald-400 shrink-0 cursor-pointer"
+                className="text-[11px] font-semibold text-zinc-700 hover:text-black shrink-0 cursor-pointer"
               >
                 {activeSide === slot.side ? 'Picking...' : 'Assign'}
               </button>
@@ -238,9 +248,9 @@ export function ScorerAssignmentCard({ match }: { match: MatchRecord }) {
       )}
 
       {isAdmin && (
-        <div className="space-y-2 pt-2 border-t border-[#1E242E]">
+        <div className="space-y-2 pt-2 border-t border-zinc-200">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-emerald-300">
+            <span className="text-xs font-semibold text-zinc-800">
               Select 1 Scorer for {activeSide === 'A' ? teamA?.name ?? 'Team A' : teamB?.name ?? 'Team B'}
             </span>
             <div className="flex gap-1">
@@ -252,8 +262,8 @@ export function ScorerAssignmentCard({ match }: { match: MatchRecord }) {
                   className={cn(
                     'h-7 px-2.5 rounded-lg text-[11px] font-bold border cursor-pointer',
                     activeSide === s
-                      ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                      : 'border-[#272E3B] bg-[#0B0E12] text-zinc-400'
+                      ? 'border-black bg-black text-white'
+                      : 'border-zinc-200 bg-white text-zinc-500'
                   )}
                 >
                   {s === 'A' ? teamA?.shortName ?? 'Team A' : teamB?.shortName ?? 'Team B'}
@@ -263,7 +273,7 @@ export function ScorerAssignmentCard({ match }: { match: MatchRecord }) {
           </div>
 
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-9500" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -291,25 +301,25 @@ export function ScorerAssignmentCard({ match }: { match: MatchRecord }) {
                   className={cn(
                     'flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs transition-colors cursor-pointer',
                     isSelectedHere
-                      ? 'border-emerald-500 bg-emerald-500/15 text-emerald-100'
+                      ? 'border-black bg-zinc-100 text-black'
                       : isOtherSide
-                        ? 'border-amber-500/30 bg-amber-500/5 text-zinc-300'
-                        : 'border-[#252C38] bg-[#0B0E12] text-zinc-300 hover:border-[#343E4F]'
+                        ? 'border-zinc-300 bg-white text-zinc-500'
+                        : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300'
                   )}
                 >
                   <div className="min-w-0">
                     <p className="font-semibold truncate">{c.name}</p>
-                    <p className="text-[10px] text-zinc-400 truncate">
+                    <p className="text-[10px] text-zinc-500 truncate">
                       {c.subtitle}
                       {isOtherSide ? ' • Assigned to other team' : ''}
                     </p>
                   </div>
-                  {isSelectedHere && <Check className="h-4 w-4 text-emerald-400 shrink-0" />}
+                  {isSelectedHere && <Check className="h-4 w-4 text-black shrink-0" />}
                 </button>
               );
             })}
           </div>
-          {error && <p className="text-xs text-red-400">{error}</p>}
+          {error && <p className="text-xs text-red-600">{error}</p>}
         </div>
       )}
     </div>

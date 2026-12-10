@@ -23,18 +23,18 @@ export function OverByOverChart({ scorecards }: { scorecards: InningsScorecard[]
   const usableHeight = chartBottom - chartTop;
 
   return (
-    <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-4 space-y-2">
+    <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-2">
       <div className="flex items-center justify-between">
-        <h4 className="text-sm font-bold text-zinc-100">Over-by-Over Scoring</h4>
+        <h4 className="text-sm font-bold text-zinc-900">Over-by-Over Scoring</h4>
         <div className="flex items-center gap-3 text-[11px]">
           {inn1 && (
-            <span className="inline-flex items-center gap-1 text-emerald-300">
-              <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" /> {inn1.battingTeam.shortName}
+            <span className="inline-flex items-center gap-1 text-black">
+              <span className="h-2.5 w-2.5 rounded-sm bg-white" /> {inn1.battingTeam.shortName}
             </span>
           )}
           {inn2 && (
-            <span className="inline-flex items-center gap-1 text-sky-300">
-              <span className="h-2.5 w-2.5 rounded-sm bg-sky-400" /> {inn2.battingTeam.shortName}
+            <span className="inline-flex items-center gap-1 text-zinc-500">
+              <span className="h-2.5 w-2.5 rounded-sm bg-zinc-500" /> {inn2.battingTeam.shortName}
             </span>
           )}
         </div>
@@ -47,7 +47,7 @@ export function OverByOverChart({ scorecards }: { scorecards: InningsScorecard[]
             const val = Math.round(pct * maxRunsInOver);
             return (
               <g key={pct}>
-                <line x1={26} y1={y} x2={width - 8} y2={y} stroke="#1F2631" strokeWidth="1" />
+                <line x1={26} y1={y} x2={width - 8} y2={y} stroke="#18181B" strokeWidth="1" />
                 <text x={4} y={y + 3} fill="#71717A" fontSize="9">
                   {val}
                 </text>
@@ -76,7 +76,7 @@ export function OverByOverChart({ scorecards }: { scorecards: InningsScorecard[]
                       width={barW}
                       height={Math.max(2, h1)}
                       rx="3"
-                      fill="#10B981"
+                      fill="#09090B"
                     />
                     {o1.wicketsInOver > 0 && (
                       <circle
@@ -96,7 +96,7 @@ export function OverByOverChart({ scorecards }: { scorecards: InningsScorecard[]
                       width={barW}
                       height={Math.max(2, h2)}
                       rx="3"
-                      fill="#38BDF8"
+                      fill="#71717A"
                     />
                     {o2.wicketsInOver > 0 && (
                       <circle
@@ -165,13 +165,13 @@ export function RunRateChart({ scorecards }: { scorecards: InningsScorecard[] })
     .map((o) => toCoords(o.overNumber, o.requiredRunRate!));
 
   return (
-    <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-4 space-y-2">
+    <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-bold text-zinc-100">Run Rate & Required Run Rate</h4>
+        <h4 className="text-sm font-bold text-zinc-900">Run Rate & Required Run Rate</h4>
         <div className="flex items-center gap-3 text-[11px]">
-          {inn1 && <span className="text-emerald-300">― {inn1.battingTeam.shortName} RR</span>}
-          {inn2 && <span className="text-sky-300">― {inn2.battingTeam.shortName} RR</span>}
-          {rrrPts.length > 0 && <span className="text-amber-300">╌ Req RR</span>}
+          {inn1 && <span className="text-black">― {inn1.battingTeam.shortName} RR</span>}
+          {inn2 && <span className="text-zinc-500">― {inn2.battingTeam.shortName} RR</span>}
+          {rrrPts.length > 0 && <span className="text-zinc-700">╌ Req RR</span>}
         </div>
       </div>
 
@@ -180,7 +180,7 @@ export function RunRateChart({ scorecards }: { scorecards: InningsScorecard[] })
           const y = bottom - pct * (bottom - top);
           return (
             <g key={pct}>
-              <line x1={left} y1={y} x2={right} y2={y} stroke="#1F2631" strokeWidth="1" />
+              <line x1={left} y1={y} x2={right} y2={y} stroke="#18181B" strokeWidth="1" />
               <text x={3} y={y + 3} fill="#71717A" fontSize="9">
                 {Math.round(pct * maxRate)}
               </text>
@@ -189,26 +189,26 @@ export function RunRateChart({ scorecards }: { scorecards: InningsScorecard[] })
         })}
 
         {inn1Pts.length > 0 && (
-          <path d={makePath(inn1Pts)} fill="none" stroke="#10B981" strokeWidth="2.2" />
+          <path d={makePath(inn1Pts)} fill="none" stroke="#09090B" strokeWidth="2.2" />
         )}
         {inn2Pts.length > 0 && (
-          <path d={makePath(inn2Pts)} fill="none" stroke="#38BDF8" strokeWidth="2.2" />
+          <path d={makePath(inn2Pts)} fill="none" stroke="#71717A" strokeWidth="2.2" />
         )}
         {rrrPts.length > 0 && (
           <path
             d={makePath(rrrPts)}
             fill="none"
-            stroke="#F59E0B"
+            stroke="#3F3F46"
             strokeWidth="1.8"
             strokeDasharray="4 4"
           />
         )}
 
         {inn1Pts.map((p, i) => (
-          <circle key={`1-${i}`} cx={p.x} cy={p.y} r="2.8" fill="#10B981" />
+          <circle key={`1-${i}`} cx={p.x} cy={p.y} r="2.8" fill="#09090B" />
         ))}
         {inn2Pts.map((p, i) => (
-          <circle key={`2-${i}`} cx={p.x} cy={p.y} r="2.8" fill="#38BDF8" />
+          <circle key={`2-${i}`} cx={p.x} cy={p.y} r="2.8" fill="#71717A" />
         ))}
       </svg>
     </div>
@@ -238,14 +238,14 @@ export function CareerProgressionChart({ points }: { points: PlayerMatchFormPoin
     .join(' ');
 
   return (
-    <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-4 space-y-2">
+    <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-2">
       <div className="flex items-center justify-between">
-        <h4 className="text-sm font-bold text-zinc-100">Runs & Wickets Progression</h4>
-        <span className="text-[11px] text-zinc-400">Across {points.length} matches</span>
+        <h4 className="text-sm font-bold text-zinc-900">Runs & Wickets Progression</h4>
+        <span className="text-[11px] text-zinc-500">Across {points.length} matches</span>
       </div>
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-32">
-        <line x1={left} y1={bottom} x2={right} y2={bottom} stroke="#1F2631" strokeWidth="1" />
-        <line x1={left} y1={top} x2={right} y2={top} stroke="#1F2631" strokeWidth="1" />
+        <line x1={left} y1={bottom} x2={right} y2={bottom} stroke="#18181B" strokeWidth="1" />
+        <line x1={left} y1={top} x2={right} y2={top} stroke="#18181B" strokeWidth="1" />
         <text x={2} y={top + 4} fill="#71717A" fontSize="9">
           {maxRuns}
         </text>
@@ -253,12 +253,12 @@ export function CareerProgressionChart({ points }: { points: PlayerMatchFormPoin
           0
         </text>
         {coords.length > 1 && (
-          <path d={path} fill="none" stroke="#10B981" strokeWidth="2.2" />
+          <path d={path} fill="none" stroke="#09090B" strokeWidth="2.2" />
         )}
         {coords.map((c, i) => (
           <g key={c.matchId + i}>
-            <circle cx={c.x} cy={c.y} r="4" fill="#10B981" />
-            <text x={c.x} y={c.y - 8} textAnchor="middle" fill="#E4E4E7" fontSize="8.5" fontWeight="700">
+            <circle cx={c.x} cy={c.y} r="4" fill="#09090B" />
+            <text x={c.x} y={c.y - 8} textAnchor="middle" fill="#18181B" fontSize="8.5" fontWeight="700">
               {c.runs}r{c.wickets > 0 ? `/${c.wickets}w` : ''}
             </text>
             <text x={c.x} y={130} textAnchor="middle" fill="#71717A" fontSize="8">

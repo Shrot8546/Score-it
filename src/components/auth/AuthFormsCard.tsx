@@ -113,7 +113,7 @@ export function AuthFormsCard() {
   };
 
   return (
-    <div className="rounded-2xl border border-[#222834] bg-[#11151B] p-4 space-y-4">
+    <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-4">
       <Tabs
         value={authTab}
         onValueChange={(val) => {
@@ -131,18 +131,18 @@ export function AuthFormsCard() {
         {/* TAB 1: RETURNING PLAYER SIGN IN */}
         <TabsContent value="signin" className="space-y-3 pt-1">
           <div className="flex items-center gap-2">
-            <KeyRound className="h-4 w-4 text-emerald-400" />
-            <h2 className="text-sm font-bold text-white">
+            <KeyRound className="h-4 w-4 text-black" />
+            <h2 className="text-sm font-bold text-black">
               {forgotMode ? 'Request Admin PIN Reset' : 'Sign In with Mobile & 4-Digit PIN'}
             </h2>
           </div>
-          <p className="text-[11px] text-zinc-400">
+          <p className="text-[11px] text-zinc-600">
             {forgotMode
               ? 'Enter your registered mobile number to ask Admin to reset your PIN back to default 1234.'
               : 'Added by Admin? Default PIN is '}
             {!forgotMode && (
               <>
-                <strong className="text-emerald-300">1234</strong> — change it inside Profile after signing in.
+                <strong className="text-black">1234</strong> — change it inside Profile after signing in.
               </>
             )}
           </p>
@@ -235,7 +235,7 @@ export function AuthFormsCard() {
                   setErrorMsg(null);
                   setStatusMsg(null);
                 }}
-                className="w-full text-center text-xs font-semibold text-emerald-400 hover:text-emerald-300 pt-1 cursor-pointer"
+                className="w-full text-center text-xs font-semibold text-zinc-600 hover:text-black pt-1 cursor-pointer"
               >
                 Forgot PIN? Request Admin to reset to 1234
               </button>
@@ -246,8 +246,8 @@ export function AuthFormsCard() {
         {/* TAB 2: INSTANT SIGN UP */}
         <TabsContent value="signup" className="space-y-3 pt-1">
           <div className="flex items-center gap-2">
-            <UserPlus className="h-4 w-4 text-emerald-400" />
-            <h2 className="text-sm font-bold text-white">Create Player Account</h2>
+            <UserPlus className="h-4 w-4 text-black" />
+            <h2 className="text-sm font-bold text-black">Create Player Account</h2>
           </div>
 
           <form onSubmit={(e) => void handleDirectSignUp(e)} className="space-y-3">
@@ -310,14 +310,14 @@ export function AuthFormsCard() {
             </div>
 
             {existingPlayer && (
-              <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 space-y-2">
-                <p className="text-xs font-semibold text-emerald-200 flex items-center gap-1.5">
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 space-y-2">
+                <p className="text-xs font-semibold text-black flex items-center gap-1.5">
                   <Link2 className="h-3.5 w-3.5" />
                   Found Player ID: {existingPlayer.fullName} ({existingPlayer.playerUid})
                 </p>
                 {existingHasPin ? (
                   <>
-                    <p className="text-[11px] text-zinc-300">
+                    <p className="text-[11px] text-zinc-600">
                       Already registered with a 4-digit PIN (default 1234 if created by Admin).
                     </p>
                     <Button
@@ -347,7 +347,7 @@ export function AuthFormsCard() {
             )}
 
             {matchingGuest && (
-              <p className="text-[11px] text-amber-300">
+              <p className="text-[11px] text-zinc-700">
                 Found guest match history ({matchingGuest.guestUid}) — linked automatically!
               </p>
             )}
@@ -361,8 +361,8 @@ export function AuthFormsCard() {
         {/* TAB 3: ADMIN LOGIN */}
         <TabsContent value="admin" className="space-y-3 pt-1">
           <div className="flex items-center gap-2">
-            <Shield className="h-4 w-4 text-emerald-400" />
-            <h2 className="text-sm font-bold text-white">Administrator Login</h2>
+            <Shield className="h-4 w-4 text-black" />
+            <h2 className="text-sm font-bold text-black">Administrator Login</h2>
           </div>
           <form onSubmit={(e) => void handleAdminLogin(e)} className="space-y-3">
             <div>
@@ -399,12 +399,12 @@ export function AuthFormsCard() {
       </Tabs>
 
       {statusMsg && (
-        <p className="text-xs text-emerald-300 flex items-center gap-1.5">
+        <p className="text-xs text-zinc-800 flex items-center gap-1.5">
           <AlertCircle className="h-3.5 w-3.5 shrink-0" />
           <span>{statusMsg}</span>
         </p>
       )}
-      {errorMsg && <p className="text-xs text-red-400">{errorMsg}</p>}
+      {errorMsg && <p className="text-xs text-red-600">{errorMsg}</p>}
     </div>
   );
 }

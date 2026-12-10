@@ -14,6 +14,7 @@ export async function POST(req: Request) {
       actorProfileId?: string;
       match?: MatchRecord;
       newGuest?: GuestPlayer | null;
+      newGuests?: GuestPlayer[];
     };
 
     const actorProfileId = cookieProfileId ?? body.actorProfileId;
@@ -28,6 +29,7 @@ export async function POST(req: Request) {
       actorProfileId,
       match: body.match,
       newGuest: body.newGuest ?? null,
+      newGuests: body.newGuests ?? [],
     });
 
     if (!result.ok) {
@@ -41,6 +43,7 @@ export async function POST(req: Request) {
       ok: true,
       match: result.match,
       guest: result.guest ?? null,
+      guests: result.guests ?? [],
     });
   } catch (err) {
     return NextResponse.json(

@@ -1,6 +1,9 @@
 import Dexie, { type Table } from 'dexie';
 import type {
   AppDatabaseState,
+  GuestPlayer,
+  MatchRecord,
+  RegisteredPlayer,
   SyncEvent,
   SyncEventType,
   SyncSettings,
@@ -20,10 +23,24 @@ export interface SyncConfigRow {
   lastError: string | null;
 }
 
+export type MatchSetupStepId = 'players' | 'teams' | 'toss_rules' | 'confirm';
+
+export interface MatchSetupDraftRow {
+  matchId: string;
+  step: MatchSetupStepId;
+  cachedPlayers: RegisteredPlayer[];
+  cachedGuestPlayers: GuestPlayer[];
+  cachedRosterAt: string;
+  draftMatch: MatchRecord;
+  pendingGuests: GuestPlayer[];
+  updatedAt: string;
+}
+
 class ScoreItDexieDB extends Dexie {
   snapshots!: Table<SnapshotRow, string>;
   syncEvents!: Table<SyncEvent, string>;
   syncConfig!: Table<SyncConfigRow, string>;
+  matchSetupDrafts!: Table<MatchSetupDraftRow, string>;
 
   constructor() {
     super('ScoreItDB');
@@ -31,6 +48,12 @@ class ScoreItDexieDB extends Dexie {
       snapshots: 'id, updatedAt',
       syncEvents: 'eventId, matchId, status, eventSequence, createdAt',
       syncConfig: 'id',
+    });
+    this.version(2).stores({
+      snapshots: 'id, updatedAt',
+      syncEvents: 'eventId, matchId, status, eventSequence, createdAt',
+      syncConfig: 'id',
+      matchSetupDrafts: 'matchId, updatedAt',
     });
   }
 }
@@ -187,4 +210,26 @@ export async function clearAllSyncEvents(): Promise<void> {
   const db = getScoreItDb();
   if (!db) return;
   await db.syncEvents.clear();
+}
+
+export async function loadMatchSetupDraft(matchId: string): Promise<MatchSetupDraftRow | null> {
+  const db = getScoreItDb();
+  if (!db) return null;
+  const row = await db.matchSetupDrafts.get(matchId);
+  return row ?? null;
+}
+
+export async function saveMatchSetupDraft(draft: MatchSetupDraftRow): Promise<void> {
+  const db = getScoreItDb();
+  if (!db) return;
+  await db.matchSetupDrafts.put({
+    ...draft,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+export async function deleteMatchSetupDraft(matchId: string): Promise<void> {
+  const db = getScoreItDb();
+  if (!db) return;
+  await db.matchSetupDrafts.delete(matchId);
 }

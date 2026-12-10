@@ -144,12 +144,12 @@ function WicketModalBody({
                     className={cn(
                       'rounded-xl border p-2.5 text-left text-xs font-semibold transition-colors cursor-pointer',
                       dismissedId === b.id
-                        ? 'border-red-500 bg-red-500/15 text-red-200'
-                        : 'border-[#272E3B] bg-[#0B0E12] text-zinc-300'
+                        ? 'border-red-500 bg-red-500/15 text-red-700'
+                        : 'border-zinc-200 bg-zinc-50 text-zinc-700'
                     )}
                   >
                     <span className="block truncate">{b.displayName}</span>
-                    <span className="text-[10px] text-zinc-400">
+                    <span className="text-[10px] text-zinc-500">
                       {b.id === striker?.id ? 'Striker' : 'Non-striker'}
                     </span>
                   </button>
@@ -172,8 +172,8 @@ function WicketModalBody({
                     className={cn(
                       'h-9 rounded-xl border px-2 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed',
                       dismissalType === opt.id
-                        ? 'border-red-500 bg-red-500/15 text-red-200'
-                        : 'border-[#272E3B] bg-[#0B0E12] text-zinc-300'
+                        ? 'border-red-500 bg-red-500/15 text-red-700'
+                        : 'border-zinc-200 bg-zinc-50 text-zinc-700'
                     )}
                   >
                     {opt.label}
@@ -198,8 +198,8 @@ function WicketModalBody({
                     className={cn(
                       'rounded-full border px-2.5 py-1 text-xs font-medium cursor-pointer',
                       fielderId === fp.id
-                        ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                        : 'border-[#272E3B] bg-[#0B0E12] text-zinc-300'
+                        ? 'border-black bg-black text-white'
+                        : 'border-zinc-200 bg-white text-zinc-700'
                     )}
                   >
                     {fp.displayName}
@@ -211,7 +211,7 @@ function WicketModalBody({
 
           {/* Run out extras: completed runs + crossed */}
           {dismissalType === 'run_out' && (
-            <div className="rounded-xl border border-[#232A36] bg-[#0B0E12] p-3 space-y-2.5">
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 space-y-2.5">
               <div>
                 <Label className="block mb-1.5">Runs completed before run-out</Label>
                 <div className="grid grid-cols-4 gap-1.5">
@@ -223,8 +223,8 @@ function WicketModalBody({
                       className={cn(
                         'h-8 rounded-lg border text-xs font-bold tabular-nums cursor-pointer',
                         runsCompleted === r
-                          ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                          : 'border-[#272E3B] bg-[#131820] text-zinc-300'
+                          ? 'border-black bg-black text-white'
+                          : 'border-zinc-200 bg-white text-zinc-700'
                       )}
                     >
                       {r}
@@ -233,7 +233,7 @@ function WicketModalBody({
                 </div>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-xs text-zinc-300">Batters crossed before dismissal</span>
+                <span className="text-xs text-zinc-700">Batters crossed before dismissal</span>
                 <Switch checked={crossed} onCheckedChange={setCrossed} />
               </div>
             </div>
@@ -252,8 +252,8 @@ function WicketModalBody({
                     className={cn(
                       'rounded-xl border px-3 py-2 text-left text-xs font-semibold truncate cursor-pointer',
                       newBatterId === nb.id
-                        ? 'border-emerald-500 bg-emerald-500/15 text-emerald-200'
-                        : 'border-[#272E3B] bg-[#0B0E12] text-zinc-300'
+                        ? 'border-black bg-black text-white'
+                        : 'border-zinc-200 bg-white text-zinc-700'
                     )}
                   >
                     {nb.displayName}
@@ -262,14 +262,14 @@ function WicketModalBody({
               </div>
             </div>
           ) : (
-            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+            <div className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-700">
               {willTeamAllOut
                 ? 'Final wicket — innings will complete automatically.'
                 : 'Last Man Batting: surviving batter continues solo.'}
             </div>
           )}
 
-          {error && <p className="text-xs text-red-400">{error}</p>}
+          {error && <p className="text-xs text-red-600">{error}</p>}
 
           <div className="flex gap-2 pt-1">
             <Button

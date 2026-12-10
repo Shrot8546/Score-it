@@ -120,12 +120,12 @@ export function ScoreItTour() {
 
   return (
     <div className="fixed inset-0 z-50 pointer-events-auto">
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-[1px]" />
+      <div className="absolute inset-0 bg-white/70 backdrop-blur-[1px]" />
 
       {/* Highlight ring around actual UI element */}
       {rect && (
         <div
-          className="fixed rounded-xl border-2 border-emerald-400 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)] pointer-events-none transition-all duration-200"
+          className="fixed rounded-xl border-2 border-black shadow-[0_0_0_9999px_rgba(0,0,0,0.55)] pointer-events-none transition-all duration-200"
           style={{
             top: Math.max(4, rect.top - 4),
             left: Math.max(4, rect.left - 4),
@@ -136,9 +136,9 @@ export function ScoreItTour() {
       )}
 
       {/* Responsive Tour Card */}
-      <div className="fixed inset-x-3 bottom-20 md:bottom-8 md:left-1/2 md:-translate-x-1/2 md:max-w-md rounded-2xl border border-emerald-500/40 bg-[#11161D] p-4 text-zinc-100 shadow-2xl space-y-3">
+      <div className="fixed inset-x-3 bottom-20 md:bottom-8 md:left-1/2 md:-translate-x-1/2 md:max-w-md rounded-2xl border border-zinc-300 bg-white p-4 text-zinc-900 shadow-2xl space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-black">
             <Sparkles className="h-3.5 w-3.5" />
             <span>
               ScoreIt Tour • {stepIdx + 1} / {TOUR_STEPS.length}
@@ -147,7 +147,7 @@ export function ScoreItTour() {
           <button
             type="button"
             onClick={() => void completeTour()}
-            className="text-xs text-zinc-400 hover:text-white inline-flex items-center gap-1 cursor-pointer"
+            className="text-xs text-zinc-500 hover:text-black inline-flex items-center gap-1 cursor-pointer"
           >
             Skip <X className="h-3.5 w-3.5" />
           </button>
@@ -159,15 +159,15 @@ export function ScoreItTour() {
             <div
               key={s.id}
               className={`h-1 flex-1 rounded-full transition-colors ${
-                i <= stepIdx ? 'bg-emerald-400' : 'bg-[#262E3B]'
+                i <= stepIdx ? 'bg-white' : 'bg-zinc-200'
               }`}
             />
           ))}
         </div>
 
         <div>
-          <h3 className="text-base font-bold text-white">{step.title}</h3>
-          <p className="text-xs text-zinc-300 mt-1 leading-relaxed">{step.description}</p>
+          <h3 className="text-base font-bold text-black">{step.title}</h3>
+          <p className="text-xs text-zinc-700 mt-1 leading-relaxed">{step.description}</p>
         </div>
 
         <div className="flex items-center justify-between gap-2 pt-1">

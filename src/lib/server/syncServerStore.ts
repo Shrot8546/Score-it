@@ -2286,12 +2286,14 @@ export async function saveMatchStateOnServer(params: {
   actorProfileId: string;
   match: MatchRecord;
   newGuest?: GuestPlayer | null;
+  newGuests?: GuestPlayer[];
 }): Promise<{
   ok: boolean;
   status?: number;
   error?: string;
   match?: MatchRecord;
   guest?: GuestPlayer | null;
+  guests?: GuestPlayer[];
 }> {
   const admin = getSupabaseAdmin();
   const isAdmin = await verifyAdminProfileId(params.actorProfileId);
@@ -2312,47 +2314,60 @@ export async function saveMatchStateOnServer(params: {
 
   const task = writeChain.then(async () => {
     const m = params.match;
-    let savedGuest: GuestPlayer | null = params.newGuest ?? null;
+    const incomingGuests: GuestPlayer[] = [];
+    const seenGuestIds = new Set<string>();
+    for (const g of [...(params.newGuests ?? []), ...(params.newGuest ? [params.newGuest] : [])]) {
+      if (g && !seenGuestIds.has(g.id)) {
+        seenGuestIds.add(g.id);
+        incomingGuests.push(g);
+      }
+    }
+    const savedGuests: GuestPlayer[] = [];
 
     if (admin) {
-      if (savedGuest) {
-        const cleanPhone = savedGuest.phone ? normalizePhone(savedGuest.phone) : null;
-        if (cleanPhone) {
-          const { data: allPl } = await admin
-            .from('players')
-            .select('id, full_name, player_uid, phone');
-          const regConflict = (allPl ?? []).find(
-            (r) => r.phone && normalizePhone(String(r.phone)) === cleanPhone
-          );
-          if (regConflict) {
-            return {
-              ok: false,
-              status: 409,
-              error: `${regConflict.full_name} (${regConflict.player_uid}) is already registered with this mobile number. Select them from Registered Players.`,
-            };
+      if (incomingGuests.length > 0) {
+        const { data: allPl } = await admin
+          .from('players')
+          .select('id, full_name, player_uid, phone');
+
+        for (const g of incomingGuests) {
+          const cleanPhone = g.phone ? normalizePhone(g.phone) : null;
+          if (cleanPhone) {
+            const regConflict = (allPl ?? []).find(
+              (r) => r.phone && normalizePhone(String(r.phone)) === cleanPhone
+            );
+            if (regConflict) {
+              return {
+                ok: false,
+                status: 409,
+                error: `${regConflict.full_name} (${regConflict.player_uid}) is already registered with this mobile number. Select them from Registered Players.`,
+              };
+            }
           }
-        }
-        const { data: gData, error: gErr } = await admin
-          .from('guest_players')
-          .upsert(
-            {
-              id: savedGuest.id,
-              full_name: savedGuest.fullName,
-              phone: cleanPhone,
-              email: savedGuest.email,
-              created_for_match_id: savedGuest.createdForMatchId,
-              linked_player_id: savedGuest.linkedPlayerId,
-              linked_at: savedGuest.linkedAt,
-            },
-            { onConflict: 'id' }
-          )
-          .select()
-          .single();
-        if (gErr) {
-          return { ok: false, status: 500, error: gErr.message };
-        }
-        if (gData?.guest_uid) {
-          savedGuest = { ...savedGuest, guestUid: gData.guest_uid, phone: cleanPhone };
+          const { data: gData, error: gErr } = await admin
+            .from('guest_players')
+            .upsert(
+              {
+                id: g.id,
+                full_name: g.fullName,
+                phone: cleanPhone,
+                email: g.email,
+                created_for_match_id: g.createdForMatchId,
+                linked_player_id: g.linkedPlayerId,
+                linked_at: g.linkedAt,
+              },
+              { onConflict: 'id' }
+            )
+            .select()
+            .single();
+          if (gErr) {
+            return { ok: false, status: 500, error: gErr.message };
+          }
+          savedGuests.push(
+            gData?.guest_uid
+              ? { ...g, guestUid: gData.guest_uid, phone: cleanPhone }
+              : { ...g, phone: cleanPhone }
+          );
         }
       }
 
@@ -2576,14 +2591,29 @@ export async function saveMatchStateOnServer(params: {
         }
       }
 
-      return { ok: true, match: m, guest: savedGuest };
+      return { ok: true, match: m, guest: savedGuests[0] ?? null, guests: savedGuests };
     }
 
     const store = await ensureReadStore();
-    if (savedGuest) {
-      store.guestPlayers = store.guestPlayers.some((g) => g.id === savedGuest!.id)
-        ? store.guestPlayers.map((g) => (g.id === savedGuest!.id ? savedGuest! : g))
-        : [savedGuest, ...store.guestPlayers];
+    for (const g of incomingGuests) {
+      const cleanPhone = g.phone ? normalizePhone(g.phone) : null;
+      if (cleanPhone) {
+        const regConflict = store.players.find(
+          (r) => !r.isArchived && r.phone && normalizePhone(r.phone) === cleanPhone
+        );
+        if (regConflict) {
+          return {
+            ok: false,
+            status: 409,
+            error: `${regConflict.fullName} (${regConflict.playerUid}) is already registered with this mobile number. Select them from Registered Players.`,
+          };
+        }
+      }
+      const nextG = { ...g, phone: cleanPhone };
+      savedGuests.push(nextG);
+      store.guestPlayers = store.guestPlayers.some((existing) => existing.id === nextG.id)
+        ? store.guestPlayers.map((existing) => (existing.id === nextG.id ? nextG : existing))
+        : [nextG, ...store.guestPlayers];
     }
     store.matches = store.matches.some((x) => x.id === m.id)
       ? store.matches.map((x) => (x.id === m.id ? m : x))
@@ -2591,7 +2621,7 @@ export async function saveMatchStateOnServer(params: {
     store.lastUpdatedAt = new Date().toISOString();
     await writeStore(store);
 
-    return { ok: true, match: m, guest: savedGuest };
+    return { ok: true, match: m, guest: savedGuests[0] ?? null, guests: savedGuests };
   });
 
   writeChain = task.catch(() => undefined);
