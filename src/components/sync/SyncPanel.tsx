@@ -11,6 +11,7 @@ import {
   Clock,
   Lock,
   Radio,
+  Trash2,
 } from 'lucide-react';
 import type { ScoringSyncMode, SyncFrequencyMode } from '@/types/cricket';
 import { useAppStore } from '@/components/providers/AppStoreProvider';
@@ -106,6 +107,7 @@ export function SyncSettingsPanel() {
     syncEvents,
     updateSyncSettings,
     syncNow,
+    clearSyncQueue,
   } = useAppStore();
   const [feedback, setFeedback] = useState<string | null>(null);
   const isAdmin = activeProfile?.role === 'admin';
@@ -143,14 +145,34 @@ export function SyncSettingsPanel() {
             Applies only during live ball-by-ball scoring (saved in IndexedDB &amp; uploaded in batches). Normal player, profile &amp; match setup actions save immediately to the server.
           </p>
         </div>
-        <Button
-          size="sm"
-          onClick={() => void handleManualSync()}
-          disabled={syncStatus.isSyncing}
-        >
-          <RefreshCw className={cn('h-3.5 w-3.5', syncStatus.isSyncing && 'animate-spin')} />
-          Sync Now
-        </Button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {(syncEvents.length > 0 ||
+            syncStatus.pendingCount > 0 ||
+            syncStatus.failedCount > 0 ||
+            Boolean(syncStatus.lastError)) && (
+            <Button
+              type="button"
+              size="sm"
+              variant="destructive"
+              onClick={async () => {
+                await clearSyncQueue();
+                setFeedback('Sync queue cleared and reset to 0.');
+              }}
+              disabled={syncStatus.isSyncing}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Clear All
+            </Button>
+          )}
+          <Button
+            size="sm"
+            onClick={() => void handleManualSync()}
+            disabled={syncStatus.isSyncing}
+          >
+            <RefreshCw className={cn('h-3.5 w-3.5', syncStatus.isSyncing && 'animate-spin')} />
+            Sync Now
+          </Button>
+        </div>
       </div>
 
       {/* Status Row */}

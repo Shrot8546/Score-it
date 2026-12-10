@@ -119,6 +119,7 @@ interface AppStoreContextValue {
   syncEvents: SyncEvent[];
   updateSyncSettings: (patch: Partial<SyncSettings>) => Promise<void>;
   syncNow: (matchIdFilter?: string) => Promise<{ ok: boolean; message: string }>;
+  clearSyncQueue: () => Promise<void>;
   // App Tour
   tourOpen: boolean;
   setTourOpen: (open: boolean) => void;
@@ -571,6 +572,19 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     },
     [applyRemoteSyncPolicy, commitState, refreshSyncQueueStats]
   );
+
+  const clearSyncQueue = useCallback(async () => {
+    await clearAllSyncEvents();
+    await saveSyncConfig({ lastError: null });
+    setSyncEvents([]);
+    setSyncStatus((prev) => ({
+      ...prev,
+      pendingCount: 0,
+      failedCount: 0,
+      lastError: null,
+      conflictWarning: null,
+    }));
+  }, []);
 
   const liveRefreshLockRef = useRef(false);
   const refreshLiveState = useCallback(async () => {
@@ -3456,6 +3470,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     syncEvents,
     updateSyncSettings,
     syncNow,
+    clearSyncQueue,
     tourOpen,
     setTourOpen,
     completeTour,

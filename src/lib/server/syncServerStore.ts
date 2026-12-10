@@ -46,7 +46,9 @@ const DEFAULT_SYNC_POLICY: GlobalSyncPolicy = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
 
-const DATA_DIR = path.join(process.cwd(), '.scoreit-data');
+const DATA_DIR = process.env.VERCEL
+  ? path.join('/tmp', '.scoreit-data')
+  : path.join(process.cwd(), '.scoreit-data');
 const DB_FILE = path.join(DATA_DIR, 'server-store.json');
 const PIN_FILE = path.join(DATA_DIR, 'pins.json');
 
@@ -967,8 +969,21 @@ export async function getServerProfilesSnapshot(): Promise<Profile[]> {
 }
 
 export async function getServerStoreSummary() {
-  const db = await ensureReadStore();
   const syncPolicy = await getGlobalSyncPolicy();
+  const admin = getSupabaseAdmin();
+  if (admin) {
+    return {
+      totalProfiles: 0,
+      totalPlayers: 0,
+      totalGuests: 0,
+      totalMatches: 0,
+      processedEventsCount: 0,
+      lastUpdatedAt: syncPolicy.updatedAt,
+      matches: [],
+      syncPolicy,
+    };
+  }
+  const db = await ensureReadStore();
   return {
     totalProfiles: db.profiles.length,
     totalPlayers: db.players.length,
