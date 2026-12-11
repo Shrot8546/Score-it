@@ -1,11 +1,16 @@
 import { NextResponse } from 'next/server';
 import type { BowlingAction, BowlingArm, PlayerCricketRole } from '@/types/cricket';
+import { getVerifiedSessionProfileId, unauthorizedResponse } from '@/lib/server/authGuard';
 import { updatePlayerCricketProfileOnServer } from '@/lib/server/syncServerStore';
 
 export async function POST(req: Request) {
   try {
+    const sessionProfileId = await getVerifiedSessionProfileId();
+    if (!sessionProfileId) {
+      return unauthorizedResponse();
+    }
+
     const body = (await req.json()) as {
-      actorProfileId?: string;
       playerId?: string;
       patch?: {
         battingStyle?: 'right_hand' | 'left_hand';
@@ -17,15 +22,15 @@ export async function POST(req: Request) {
       };
     };
 
-    if (!body.actorProfileId || !body.playerId || !body.patch) {
+    if (!body.playerId || !body.patch) {
       return NextResponse.json(
-        { ok: false, error: 'actorProfileId, playerId, and patch are required.' },
+        { ok: false, error: 'playerId and patch are required.' },
         { status: 400 }
       );
     }
 
     const result = await updatePlayerCricketProfileOnServer({
-      actorProfileId: body.actorProfileId,
+      actorProfileId: sessionProfileId,
       playerId: body.playerId,
       patch: body.patch,
     });

@@ -4,7 +4,9 @@ import path from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import type { Profile } from '@/types/cricket';
 
-const DATA_DIR = path.join(process.cwd(), '.scoreit-data');
+const DATA_DIR = process.env.VERCEL
+  ? path.join('/tmp', '.scoreit-data')
+  : path.join(process.cwd(), '.scoreit-data');
 const PIN_FILE = path.join(DATA_DIR, 'pins.json');
 
 export interface PinRecord {

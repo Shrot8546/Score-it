@@ -13,8 +13,12 @@ import {
   Shield,
   Trash2,
   Lock,
+  Radio,
+  Trophy,
+  Users,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
-import { SHOT_DIRECTIONS } from '@/lib/cricket/engine';
 import { getMatchScorerNames, isProtectedAdminProfile } from '@/lib/cricket/permissions';
 import { useAppStore, usePlayerCareerStats } from '@/components/providers/AppStoreProvider';
 import { Button } from '@/components/ui/button';
@@ -23,6 +27,7 @@ import { Badge } from '@/components/ui/badge';
 import { SyncSettingsPanel } from '@/components/sync/SyncPanel';
 import { AuthFormsCard } from '@/components/auth/AuthFormsCard';
 import { CricketStyleEditor } from '@/components/players/CricketStyleEditor';
+import { ScorerConfigCard } from '@/components/admin/ScorerConfigCard';
 import { PinConfirmDeleteDialog } from '@/components/ui/PinConfirmDeleteDialog';
 import type { MatchRecord, RegisteredPlayer } from '@/types/cricket';
 
@@ -44,13 +49,13 @@ export default function ProfilePage() {
 
   const career = usePlayerCareerStats(activePlayer?.id);
 
-  // Logged-in PIN update
   const [newPin, setNewPin] = useState('');
   const [pinSavedMsg, setPinSavedMsg] = useState<string | null>(null);
   const [deletingPlayerTarget, setDeletingPlayerTarget] = useState<RegisteredPlayer | null>(null);
   const [deletingMatchTarget, setDeletingMatchTarget] = useState<MatchRecord | null>(null);
   const [adminActionMsg, setAdminActionMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showAdminLists, setShowAdminLists] = useState(false);
 
   const isAdmin = activeProfile?.role === 'admin';
   const pendingResetRequests = (state.pinResetRequests ?? []).filter(
@@ -63,77 +68,62 @@ export default function ProfilePage() {
   const assignableForAdmin = nonProtectedProfiles.filter((p) => p.role !== 'admin');
 
   return (
-    <div className="space-y-4 max-w-2xl mx-auto">
-      <div>
-        <h1 className="text-xl font-extrabold text-black">ScoreIt Profile & Settings</h1>
-        <p className="text-xs text-zinc-500">
-          Mobile + 4-digit PIN sign-in, instant Player ID sign-up, career rating, sync & admin controls
-        </p>
-      </div>
-
-      {/* Environment Mode Banner */}
-      <div className="rounded-2xl border border-zinc-200 bg-white p-3.5 text-xs text-zinc-700 space-y-1">
-        <div className="flex items-center gap-2 font-bold text-black">
-          <Database className="h-4 w-4 shrink-0" />
-          <span>
-            {mode === 'supabase'
-              ? 'ScoreIt Cloud Mode (Supabase + IndexedDB Cache)'
-              : 'ScoreIt Local Mode (IndexedDB + /api/sync)'}
+    <div className="space-y-3.5 max-w-2xl mx-auto">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <h1 className="text-base font-extrabold text-black">Settings</h1>
+          <span className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
+            <Database className="h-3 w-3 text-slate-600" />
+            {mode === 'supabase' ? 'Cloud' : 'Local'}
           </span>
         </div>
-        {mode === 'local_dev' && (
-          <p className="text-zinc-500 leading-relaxed">
-            Deliveries persist in browser IndexedDB and sync to <code>/api/sync</code>.
-          </p>
+        {activeProfile && (
+          <Button size="sm" variant="outline" onClick={() => void signOut()}>
+            <LogOut className="h-3.5 w-3.5 text-red-600" /> Sign Out
+          </Button>
         )}
       </div>
 
       {activeProfile ? (
-        <div className="space-y-4">
-          {/* Account Card */}
-          <div className="rounded-2xl border border-zinc-200 bg-white p-4 flex items-start justify-between gap-3">
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-bold text-black">
+        <div className="space-y-3.5">
+          {/* Account Summary Row */}
+          <div className="rounded-xl border border-zinc-200 bg-white p-3.5 flex items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-sm font-bold text-black truncate">
                   {activePlayer?.fullName ?? activeProfile.fullName}
-                </h2>
-                {activePlayer && <Badge>{activePlayer.playerUid}</Badge>}
-                <Badge variant="outline" className="uppercase text-[10px]">
+                </span>
+                {activePlayer && <Badge className="text-[10px]">{activePlayer.playerUid}</Badge>}
+                <Badge variant="outline" className="uppercase text-[9px]">
                   {activeProfile.role}
                 </Badge>
               </div>
-              <p className="text-xs text-zinc-500 tabular-nums">{activeProfile.phone}</p>
-              {activeProfile.email && (
-                <p className="text-xs text-zinc-9500">{activeProfile.email}</p>
-              )}
-              {activePlayer && (
-                <Link
-                  href={`/players/${activePlayer.id}`}
-                  className="inline-block text-xs font-semibold text-zinc-700 hover:text-black pt-1"
-                >
-                  Open Full Career Profile & Wagon Wheel →
-                </Link>
-              )}
+              <p className="text-[11px] text-zinc-500 tabular-nums truncate">
+                {activeProfile.phone || activeProfile.username}
+                {activeProfile.email ? ` • ${activeProfile.email}` : ''}
+              </p>
             </div>
-            <Button size="sm" variant="outline" onClick={() => void signOut()}>
-              <LogOut className="h-3.5 w-3.5" /> Sign Out
-            </Button>
+            {activePlayer && (
+              <Link
+                href={`/players/${activePlayer.id}`}
+                className="text-xs font-semibold text-zinc-600 hover:text-black shrink-0"
+              >
+                Career →
+              </Link>
+            )}
           </div>
 
           {/* 4-Digit Sign-In PIN Card */}
-          <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-2.5">
+          <div className="rounded-xl border border-zinc-200 bg-white p-3.5 space-y-2.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <KeyRound className="h-4 w-4 text-black" />
-                <h3 className="text-sm font-bold text-black">4-Digit Quick Sign-In PIN</h3>
+                <KeyRound className="h-4 w-4 text-amber-600" />
+                <span className="text-xs font-bold text-black">4-Digit Sign-In PIN</span>
               </div>
-              <Badge variant={activeProfile.hasPin ? 'default' : 'amber'}>
-                {activeProfile.hasPin ? 'PIN Set' : 'No PIN Yet'}
+              <Badge variant={activeProfile.hasPin ? 'default' : 'amber'} className="text-[10px]">
+                {activeProfile.hasPin ? 'Active' : 'Unset'}
               </Badge>
             </div>
-            <p className="text-xs text-zinc-500">
-              Sign in from any device with your mobile number + 4-digit PIN (default 1234 if added by Admin — change it anytime below).
-            </p>
             <div className="flex gap-2">
               <Input
                 type="password"
@@ -141,12 +131,13 @@ export default function ProfilePage() {
                 maxLength={4}
                 value={newPin}
                 onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                placeholder="4-digit PIN (e.g. 1234)"
-                className="font-mono tracking-widest text-center"
+                placeholder="New 4-digit PIN"
+                className="font-mono tracking-widest text-center h-9"
               />
               <Button
                 type="button"
                 size="sm"
+                className="h-9"
                 onClick={async () => {
                   const res = await setProfilePin(newPin);
                   setPinSavedMsg(res.message);
@@ -156,62 +147,41 @@ export default function ProfilePage() {
                 Save PIN
               </Button>
             </div>
-            {pinSavedMsg && <p className="text-xs text-zinc-800">{pinSavedMsg}</p>}
+            {pinSavedMsg && <p className="text-[11px] text-zinc-700">{pinSavedMsg}</p>}
           </div>
 
           {/* Player Cricket Role & Styles */}
           {activePlayer && <CricketStyleEditor player={activePlayer} />}
 
-          {/* Career Summary */}
-          {career && (
-            <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-3">
+          {/* Career Snapshot */}
+          {career && career.matches > 0 && (
+            <div className="rounded-xl border border-zinc-200 bg-white p-3.5 space-y-2.5">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 text-black" />
-                  <h3 className="text-sm font-bold text-black">Career Summary</h3>
+                <div className="flex items-center gap-1.5">
+                  <ShieldCheck className="h-4 w-4 text-sky-600" />
+                  <span className="text-xs font-bold text-black">Stats</span>
                 </div>
                 {career.rating !== null && (
-                  <Badge className="tabular-nums">Rating: {career.rating}/100</Badge>
+                  <Badge className="tabular-nums text-[10px]">{career.rating}/100</Badge>
                 )}
               </div>
-
-              <div className="grid grid-cols-4 gap-2 text-center">
-                <div className="rounded-xl bg-white border border-zinc-200 p-2.5">
-                  <p className="text-base font-bold tabular-nums text-black">{career.matches}</p>
-                  <p className="text-[10px] text-zinc-500">Matches</p>
+              <div className="grid grid-cols-4 gap-1.5 text-center">
+                <div className="rounded-lg bg-zinc-50 border border-zinc-200 py-1.5">
+                  <p className="text-xs font-extrabold tabular-nums text-black">{career.matches}</p>
+                  <p className="text-[9px] text-zinc-500">Mat</p>
                 </div>
-                <div className="rounded-xl bg-white border border-zinc-200 p-2.5">
-                  <p className="text-base font-bold tabular-nums text-black">
-                    {career.runs}
-                  </p>
-                  <p className="text-[10px] text-zinc-500">Runs</p>
+                <div className="rounded-lg bg-zinc-50 border border-zinc-200 py-1.5">
+                  <p className="text-xs font-extrabold tabular-nums text-black">{career.runs}</p>
+                  <p className="text-[9px] text-zinc-500">Runs</p>
                 </div>
-                <div className="rounded-xl bg-white border border-zinc-200 p-2.5">
-                  <p className="text-base font-bold tabular-nums text-black">
-                    {career.wickets}
-                  </p>
-                  <p className="text-[10px] text-zinc-500">Wickets</p>
+                <div className="rounded-lg bg-zinc-50 border border-zinc-200 py-1.5">
+                  <p className="text-xs font-extrabold tabular-nums text-black">{career.wickets}</p>
+                  <p className="text-[9px] text-zinc-500">Wkts</p>
                 </div>
-                <div className="rounded-xl bg-white border border-zinc-200 p-2.5">
-                  <p className="text-base font-bold tabular-nums text-black">
-                    {career.strikeRate}
-                  </p>
-                  <p className="text-[10px] text-zinc-500">Strike Rate</p>
+                <div className="rounded-lg bg-zinc-50 border border-zinc-200 py-1.5">
+                  <p className="text-xs font-extrabold tabular-nums text-black">{career.strikeRate}</p>
+                  <p className="text-[9px] text-zinc-500">SR</p>
                 </div>
-              </div>
-
-              <div className="flex flex-wrap gap-1.5">
-                {SHOT_DIRECTIONS.filter((sd) => career.shotDirections[sd.id]?.count).map((sd) => {
-                  const data = career.shotDirections[sd.id]!;
-                  return (
-                    <span
-                      key={sd.id}
-                      className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs text-zinc-700"
-                    >
-                      {sd.label}: <strong className="text-black">{data.runs}r</strong>
-                    </span>
-                  );
-                })}
               </div>
             </div>
           )}
@@ -220,65 +190,47 @@ export default function ProfilePage() {
         <AuthFormsCard />
       )}
 
-      {/* Sync Settings Panel */}
-      <div id="sync">
-        <SyncSettingsPanel />
-      </div>
-
-      {/* Help & Support — App Tour */}
-      <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-3">
-        <div className="flex items-center gap-2">
-          <HelpCircle className="h-4 w-4 text-black" />
-          <h3 className="text-sm font-bold text-black">Help & Support</h3>
-        </div>
-        <p className="text-xs text-zinc-500">
-          Need a quick refresher on ScoreIt navigation, scoring, or analytics?
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="secondary" onClick={() => setTourOpen(true)}>
-            <Sparkles className="h-3.5 w-3.5 text-black" /> Take App Tour Again
-          </Button>
-        </div>
-      </div>
-
       {/* Administration & Permissions Panel (Admins Only) */}
       {isAdmin && (
-        <div className="rounded-2xl border border-zinc-300 bg-white p-4 space-y-4">
+        <div className="rounded-xl border border-zinc-300 bg-white p-3.5 space-y-3.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Shield className="h-4 w-4 text-black" />
-              <h3 className="text-sm font-bold text-black">Administration & Permissions</h3>
+              <Shield className="h-4 w-4 text-indigo-600" />
+              <h2 className="text-xs font-bold text-black uppercase tracking-wider">
+                Administration
+              </h2>
             </div>
             {pendingResetRequests.length > 0 && (
               <Badge variant="amber" className="text-[10px]">
-                {pendingResetRequests.length} PIN Request{pendingResetRequests.length > 1 ? 's' : ''}
+                {pendingResetRequests.length} PIN Req
               </Badge>
             )}
           </div>
-          {errorMsg && <p className="text-xs text-red-600">{errorMsg}</p>}
-          {adminActionMsg && <p className="text-xs text-zinc-800">{adminActionMsg}</p>}
 
-          {/* PIN Reset Requests from Forgot PIN */}
+          {errorMsg && <p className="text-[11px] font-medium text-red-600">{errorMsg}</p>}
+          {adminActionMsg && <p className="text-[11px] font-medium text-zinc-800">{adminActionMsg}</p>}
+
+          {/* Admin-Controlled Default Scorer & Granular Capabilities */}
+          <ScorerConfigCard />
+
+          {/* Pending PIN Reset Requests */}
           {pendingResetRequests.length > 0 && (
-            <div className="space-y-2 rounded-xl border border-zinc-300 bg-zinc-100 p-3">
-              <p className="text-xs font-semibold text-black">
-                Pending Forgot-PIN Reset Requests
-              </p>
+            <div className="space-y-2 rounded-xl border border-zinc-300 bg-zinc-50 p-3">
+              <p className="text-[11px] font-bold text-black">Forgot-PIN Requests</p>
               <div className="space-y-1.5">
                 {pendingResetRequests.map((req) => (
                   <div
                     key={req.id}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-xs"
                   >
                     <div className="min-w-0">
-                      <p className="font-semibold text-zinc-900 truncate">{req.playerName}</p>
-                      <p className="text-[11px] text-zinc-500">{req.phone}</p>
+                      <p className="font-semibold text-black truncate">{req.playerName}</p>
+                      <p className="text-[10px] text-zinc-500">{req.phone}</p>
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center gap-1 shrink-0">
                       <Button
-                        type="button"
                         size="sm"
-                        className="h-7 px-2.5 text-[11px]"
+                        className="h-7 px-2 text-[11px]"
                         onClick={async () => {
                           setErrorMsg(null);
                           setAdminActionMsg(null);
@@ -292,22 +244,15 @@ export default function ProfilePage() {
                           }
                         }}
                       >
-                        Reset to 1234
+                        Reset 1234
                       </Button>
                       <Button
-                        type="button"
                         size="sm"
                         variant="ghost"
                         className="h-7 px-2 text-[11px] text-zinc-500"
                         onClick={async () => {
                           setErrorMsg(null);
-                          try {
-                            await adminResetPlayerPin(req.profileId, req.id, true);
-                          } catch (err) {
-                            setErrorMsg(
-                              err instanceof Error ? err.message : 'Failed to dismiss request.'
-                            );
-                          }
+                          await adminResetPlayerPin(req.profileId, req.id, true);
                         }}
                       >
                         Dismiss
@@ -319,19 +264,13 @@ export default function ProfilePage() {
             </div>
           )}
 
-          {/* Role-by-Role Assignment (Role -> Select Player Dropdown) */}
-          <div className="space-y-3">
-            <p className="text-xs font-semibold text-zinc-700">Assign Roles to Players</p>
-
-            {/* Role: Scorer */}
-            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs font-bold text-black">Scorer Role</p>
-                  <p className="text-[11px] text-zinc-500">
-                    Can score live matches when assigned to a team
-                  </p>
-                </div>
+          {/* Authorized Roles (Scorer & Admin) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] font-bold text-black inline-flex items-center gap-1">
+                  <Radio className="h-3.5 w-3.5 text-emerald-600" /> Scorers
+                </span>
                 <select
                   value=""
                   disabled={assignableForScorer.length === 0}
@@ -343,62 +282,51 @@ export default function ProfilePage() {
                     try {
                       await updateProfileRole(pid, 'scorer');
                       const prof = state.profiles.find((p) => p.id === pid);
-                      setAdminActionMsg(`${prof?.fullName ?? 'Player'} assigned Scorer role.`);
+                      setAdminActionMsg(`${prof?.fullName ?? 'Player'} granted Scorer role.`);
                     } catch (err) {
-                      setErrorMsg(
-                        err instanceof Error ? err.message : 'Failed to assign Scorer.'
-                      );
+                      setErrorMsg(err instanceof Error ? err.message : 'Failed to assign Scorer.');
                     }
                   }}
-                  className="h-8 rounded-lg border border-zinc-200 bg-zinc-100 px-2.5 text-xs text-zinc-900 max-w-[180px]"
-                  aria-label="Assign Scorer player"
+                  className="h-7 rounded-lg border border-zinc-200 bg-white px-2 text-[11px] text-black max-w-[130px]"
+                  aria-label="Grant Scorer role"
                 >
-                  <option value="">
-                    {assignableForScorer.length === 0
-                      ? 'No players available'
-                      : '+ Select player...'}
-                  </option>
+                  <option value="">+ Add</option>
                   {assignableForScorer.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.fullName} {p.phone ? `(${p.phone.slice(-4)})` : ''}
+                      {p.fullName}
                     </option>
                   ))}
                 </select>
               </div>
-              {scorerProfiles.length > 0 ? (
-                <div className="flex flex-wrap gap-1.5">
-                  {scorerProfiles.map((sp) => (
+              <div className="flex flex-wrap gap-1">
+                {scorerProfiles.length === 0 ? (
+                  <span className="text-[10px] text-zinc-500">None assigned</span>
+                ) : (
+                  scorerProfiles.map((sp) => (
                     <span
                       key={sp.id}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-zinc-100 px-2.5 py-1 text-xs text-zinc-800"
+                      className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2 py-0.5 text-[11px] text-black"
                     >
                       {sp.fullName}
                       <button
                         type="button"
                         onClick={() => void updateProfileRole(sp.id, 'player')}
-                        className="text-zinc-500 hover:text-red-600 font-bold cursor-pointer"
-                        title={`Remove Scorer role from ${sp.fullName}`}
+                        className="text-zinc-400 hover:text-red-600 font-bold cursor-pointer"
                         aria-label={`Remove Scorer role from ${sp.fullName}`}
                       >
                         ×
                       </button>
                     </span>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-[11px] text-zinc-9500">No extra global scorers assigned.</p>
-              )}
+                  ))
+                )}
+              </div>
             </div>
 
-            {/* Role: Admin */}
-            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs font-bold text-black">Admin Role</p>
-                  <p className="text-[11px] text-zinc-500">
-                    Full access to matches, players &amp; PIN resets
-                  </p>
-                </div>
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] font-bold text-black inline-flex items-center gap-1">
+                  <Shield className="h-3.5 w-3.5 text-indigo-600" /> Admins
+                </span>
                 <select
                   value=""
                   disabled={assignableForAdmin.length === 0}
@@ -412,45 +340,38 @@ export default function ProfilePage() {
                       const prof = state.profiles.find((p) => p.id === pid);
                       setAdminActionMsg(`${prof?.fullName ?? 'Player'} granted Admin role.`);
                     } catch (err) {
-                      setErrorMsg(
-                        err instanceof Error ? err.message : 'Failed to assign Admin.'
-                      );
+                      setErrorMsg(err instanceof Error ? err.message : 'Failed to assign Admin.');
                     }
                   }}
-                  className="h-8 rounded-lg border border-zinc-200 bg-zinc-100 px-2.5 text-xs text-zinc-900 max-w-[180px]"
-                  aria-label="Assign Admin player"
+                  className="h-7 rounded-lg border border-zinc-200 bg-white px-2 text-[11px] text-black max-w-[130px]"
+                  aria-label="Grant Admin role"
                 >
-                  <option value="">
-                    {assignableForAdmin.length === 0
-                      ? 'Only Admin present'
-                      : '+ Select player...'}
-                  </option>
+                  <option value="">+ Add</option>
                   {assignableForAdmin.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.fullName} {p.phone ? `(${p.phone.slice(-4)})` : ''}
+                      {p.fullName}
                     </option>
                   ))}
                 </select>
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-1">
                 {state.profiles
                   .filter((p) => isProtectedAdminProfile(p))
                   .map((adminProf) => (
-                    <Badge key={adminProf.id} className="text-[11px]">
-                      <Lock className="h-3 w-3 mr-1" /> {adminProf.fullName} (@{adminProf.username || 'Shrot'})
+                    <Badge key={adminProf.id} className="text-[10px]">
+                      <Lock className="h-2.5 w-2.5 mr-1" /> {adminProf.fullName}
                     </Badge>
                   ))}
                 {extraAdminProfiles.map((ap) => (
                   <span
                     key={ap.id}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-100 px-2.5 py-1 text-xs text-zinc-800"
+                    className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2 py-0.5 text-[11px] text-black"
                   >
                     {ap.fullName}
                     <button
                       type="button"
                       onClick={() => void updateProfileRole(ap.id, 'player')}
-                      className="text-zinc-500 hover:text-red-600 font-bold cursor-pointer"
-                      title={`Remove Admin role from ${ap.fullName}`}
+                      className="text-zinc-400 hover:text-red-600 font-bold cursor-pointer"
                       aria-label={`Remove Admin role from ${ap.fullName}`}
                     >
                       ×
@@ -461,101 +382,125 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-zinc-700">Manage Matches</p>
-            <div className="space-y-1.5 max-h-48 overflow-y-auto">
-              {state.matches.map((m) => {
-                const scorers = getMatchScorerNames(m);
-                return (
-                  <div
-                    key={m.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <Link
-                        href={`/matches/${m.id}`}
-                        className="font-semibold text-zinc-900 hover:text-black truncate block"
-                      >
-                        {m.matchName || 'Match'}
-                      </Link>
-                      <p className="text-[11px] text-zinc-500">
-                        {m.status} • {m.deliveries.length} balls • Scorer:{' '}
-                        <span className="text-zinc-800">
-                          {scorers.length > 0 ? scorers.join(', ') : 'Admin Only'}
-                        </span>
-                      </p>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 px-2 text-red-600 hover:text-red-600 shrink-0"
-                      aria-label={`Delete match ${m.matchName || m.id}`}
-                      onClick={() => setDeletingMatchTarget(m)}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          {/* Expandable Match & Player Management */}
+          <button
+            type="button"
+            onClick={() => setShowAdminLists((v) => !v)}
+            className="w-full flex items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-semibold text-zinc-700 hover:text-black cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Trophy className="h-3.5 w-3.5 text-emerald-600" />
+              <span>Matches ({state.matches.length})</span>
+              <span className="text-zinc-300">•</span>
+              <Users className="h-3.5 w-3.5 text-sky-600" />
+              <span>Players ({state.players.length})</span>
+            </span>
+            {showAdminLists ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </button>
 
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-zinc-700">
-              Manage Players ({state.players.length})
-            </p>
-            <div className="space-y-1.5 max-h-48 overflow-y-auto">
-              {state.players.map((pl) => (
-                <div
-                  key={pl.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs"
-                >
-                  <div className="min-w-0">
-                    <p className="font-semibold text-zinc-900 truncate">{pl.fullName}</p>
-                    <p className="text-[11px] text-zinc-500">
-                      {pl.playerUid} {pl.phone ? `• ${pl.phone}` : ''}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    {pl.profileId && (
+          {showAdminLists && (
+            <div className="space-y-3 pt-1">
+              <div className="space-y-1 max-h-44 overflow-y-auto">
+                {state.matches.map((m) => {
+                  const scorers = getMatchScorerNames(m);
+                  return (
+                    <div
+                      key={m.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <Link
+                          href={`/matches/${m.id}`}
+                          className="font-semibold text-black hover:underline truncate block"
+                        >
+                          {m.matchName || 'Match'}
+                        </Link>
+                        <p className="text-[10px] text-zinc-500">
+                          {m.status} • {m.deliveries.length}b •{' '}
+                          {scorers.length > 0 ? scorers.join(', ') : 'Admin'}
+                        </p>
+                      </div>
                       <Button
                         size="sm"
-                        variant="outline"
-                        className="h-7 px-2 text-[11px]"
-                        title={`Reset ${pl.fullName}'s PIN to 1234`}
-                        onClick={async () => {
-                          if (!pl.profileId) return;
-                          setErrorMsg(null);
-                          setAdminActionMsg(null);
-                          try {
-                            const res = await adminResetPlayerPin(pl.profileId, null, false);
-                            setAdminActionMsg(res.message);
-                          } catch (err) {
-                            setErrorMsg(
-                              err instanceof Error ? err.message : 'Failed to reset PIN.'
-                            );
-                          }
-                        }}
+                        variant="ghost"
+                        className="h-7 w-7 p-0 text-red-600 hover:bg-red-50 hover:text-red-700 shrink-0"
+                        aria-label={`Delete match ${m.matchName || m.id}`}
+                        onClick={() => setDeletingMatchTarget(m)}
                       >
-                        Reset PIN
+                        <Trash2 className="h-3.5 w-3.5" />
                       </Button>
-                    )}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 px-2 text-red-600 hover:text-red-600 shrink-0"
-                      aria-label={`Delete ${pl.fullName}`}
-                      onClick={() => setDeletingPlayerTarget(pl)}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-1 max-h-44 overflow-y-auto">
+                {state.players.map((pl) => (
+                  <div
+                    key={pl.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-black truncate">{pl.fullName}</p>
+                      <p className="text-[10px] text-zinc-500">
+                        {pl.playerUid} {pl.phone ? `• ${pl.phone}` : ''}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {pl.profileId && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2 text-[10px]"
+                          title={`Reset ${pl.fullName}'s PIN to 1234`}
+                          onClick={async () => {
+                            if (!pl.profileId) return;
+                            setErrorMsg(null);
+                            setAdminActionMsg(null);
+                            try {
+                              const res = await adminResetPlayerPin(pl.profileId, null, false);
+                              setAdminActionMsg(res.message);
+                            } catch (err) {
+                              setErrorMsg(err instanceof Error ? err.message : 'Failed to reset PIN.');
+                            }
+                          }}
+                        >
+                          PIN 1234
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 w-7 p-0 text-red-600 hover:bg-red-50 hover:text-red-700 shrink-0"
+                        aria-label={`Delete ${pl.fullName}`}
+                        onClick={() => setDeletingPlayerTarget(pl)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
+
+      {/* Sync Settings Panel */}
+      <div id="sync">
+        <SyncSettingsPanel />
+      </div>
+
+      {/* App Tour Shortcut */}
+      <div className="rounded-xl border border-zinc-200 bg-white p-3.5 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <HelpCircle className="h-4 w-4 text-sky-600" />
+          <span className="text-xs font-bold text-black">App Walkthrough</span>
+        </div>
+        <Button size="sm" variant="outline" onClick={() => setTourOpen(true)}>
+          <Sparkles className="h-3.5 w-3.5 text-amber-500" /> Replay Tour
+        </Button>
+      </div>
 
       {isAdmin && (
         <>
@@ -565,7 +510,7 @@ export default function ProfilePage() {
             title="Delete Match?"
             description={
               deletingMatchTarget
-                ? `Permanently delete "${deletingMatchTarget.matchName || 'Match'}" (${deletingMatchTarget.status.toUpperCase()})? Enter your Admin 4-digit PIN to confirm.`
+                ? `Permanently delete "${deletingMatchTarget.matchName || 'Match'}" (${deletingMatchTarget.status.toUpperCase()})? Enter Admin 4-digit PIN.`
                 : ''
             }
             confirmLabel="Delete Match"
@@ -579,7 +524,7 @@ export default function ProfilePage() {
             open={Boolean(deletingPlayerTarget)}
             onOpenChange={(o) => !o && setDeletingPlayerTarget(null)}
             title={`Delete ${deletingPlayerTarget?.fullName ?? 'Player'}?`}
-            description={`Removes ${deletingPlayerTarget?.playerUid ?? ''} from registered players. Enter your Admin 4-digit PIN to confirm.`}
+            description={`Removes ${deletingPlayerTarget?.playerUid ?? ''}. Enter Admin 4-digit PIN.`}
             confirmLabel="Delete Player"
             onConfirm={async (pin) => {
               if (!deletingPlayerTarget) return;
@@ -591,13 +536,8 @@ export default function ProfilePage() {
       )}
 
       {mode === 'local_dev' && (
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4 flex items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold text-zinc-800">Reset Local Demo Data</p>
-            <p className="text-[11px] text-zinc-500">
-              Restores initial 12 colony players and sample match in IndexedDB.
-            </p>
-          </div>
+        <div className="rounded-xl border border-zinc-200 bg-white p-3 flex items-center justify-between gap-3">
+          <span className="text-xs font-semibold text-zinc-700">Local Demo Data</span>
           <Button size="sm" variant="outline" onClick={() => void resetLocalDemoData()}>
             <RefreshCw className="h-3.5 w-3.5" /> Reset
           </Button>

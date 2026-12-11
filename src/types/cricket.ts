@@ -571,6 +571,23 @@ export interface GlobalSyncPolicy {
   updatedAt: string;
 }
 
+export interface ScorerPermissionsConfig {
+  canScoreLive: boolean;
+  canEditDeliveries: boolean;
+  canChangeRulesMidMatch: boolean;
+  canEndInnings: boolean;
+}
+
+export interface ScorerConfig {
+  defaultScorerProfileId: string | null;
+  defaultTeamAScorerProfileId: string | null;
+  defaultTeamBScorerProfileId: string | null;
+  requireConfiguredScorer: boolean;
+  permissions: ScorerPermissionsConfig;
+  updatedBy: string | null;
+  updatedAt: string;
+}
+
 export type SyncEventType =
   | 'delivery_recorded'
   | 'delivery_edited'

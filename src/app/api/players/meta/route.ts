@@ -1,16 +1,15 @@
-import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
-import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/server/sessionCookie';
+import { getVerifiedSessionProfileId, unauthorizedResponse } from '@/lib/server/authGuard';
 import { mutatePlayerMetaOnServer } from '@/lib/server/syncServerStore';
 
 export async function POST(req: Request) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-    const cookieProfileId = verifySessionToken(token);
+    const sessionProfileId = await getVerifiedSessionProfileId();
+    if (!sessionProfileId) {
+      return unauthorizedResponse();
+    }
 
     const body = (await req.json()) as {
-      actorProfileId?: string;
       action?: 'archive' | 'link_profile' | 'link_guest';
       playerId?: string;
       archived?: boolean;
@@ -19,16 +18,15 @@ export async function POST(req: Request) {
       registeredPlayerId?: string;
     };
 
-    const actorProfileId = cookieProfileId ?? body.actorProfileId;
-    if (!actorProfileId || !body.action) {
+    if (!body.action) {
       return NextResponse.json(
-        { ok: false, error: 'actorProfileId and action are required.' },
+        { ok: false, error: 'action is required.' },
         { status: 400 }
       );
     }
 
     const result = await mutatePlayerMetaOnServer({
-      actorProfileId,
+      actorProfileId: sessionProfileId,
       action: body.action,
       playerId: body.playerId,
       archived: body.archived,

@@ -1,3 +1,5 @@
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   buildInningsScorecard,
@@ -224,7 +226,7 @@ describe('ScoreIt Prompt 2 Features', () => {
     expect(balanced.teamBAvgRating).toBe(50);
   });
 
-  it('processes server sync batch idempotently and prevents duplicate event ingestion', async () => {
+  it('processes server sync batch idempotently and rejects unauthenticated callers', async () => {
     const evt: SyncEvent = {
       eventId: 'evt-idempotent-test-1',
       matchId: null,
@@ -238,18 +240,71 @@ describe('ScoreIt Prompt 2 Features', () => {
       syncedAt: null,
     };
 
-    const res1 = await processSyncBatch({
+    const unauth = await processSyncBatch({
+      actorProfileId: 'unauthenticated-test-id',
       deviceId: 'dev-test-a',
       scoringMode: 'local_first',
       events: [evt],
     });
-    expect(res1.ackedEventIds).toContain('evt-idempotent-test-1');
+    expect(unauth.ok).toBe(false);
+    expect(unauth.status).toBe(401);
 
-    const res2 = await processSyncBatch({
-      deviceId: 'dev-test-a',
-      scoringMode: 'local_first',
-      events: [evt],
-    });
-    expect(res2.duplicateEventIds).toContain('evt-idempotent-test-1');
+    const dbFile = path.join(process.cwd(), '.scoreit-data', 'server-store.json');
+    let origRaw: string | null = null;
+    try {
+      origRaw = await fs.readFile(dbFile, 'utf8');
+    } catch {
+      origRaw = null;
+    }
+
+    const testAdminId = '11111111-1111-4111-8111-111111111111';
+    try {
+      await fs.mkdir(path.dirname(dbFile), { recursive: true });
+      const parsed = origRaw
+        ? (JSON.parse(origRaw) as { profiles?: unknown[]; [k: string]: unknown })
+        : { profiles: [], players: [], guestPlayers: [], matches: [], processedEventIds: [] };
+      const nextStore = {
+        ...parsed,
+        profiles: [
+          ...(parsed.profiles ?? []),
+          {
+            id: testAdminId,
+            authUserId: null,
+            username: 'Shrot',
+            phone: '',
+            fullName: 'Shrot',
+            email: null,
+            avatarUrl: null,
+            role: 'admin',
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      };
+      await fs.writeFile(dbFile, JSON.stringify(nextStore, null, 2), 'utf8');
+
+      const res1 = await processSyncBatch({
+        actorProfileId: testAdminId,
+        deviceId: 'dev-test-a',
+        scoringMode: 'local_first',
+        events: [evt],
+      });
+      expect(res1.ok).toBe(true);
+      expect(res1.ackedEventIds).toContain('evt-idempotent-test-1');
+
+      const res2 = await processSyncBatch({
+        actorProfileId: testAdminId,
+        deviceId: 'dev-test-a',
+        scoringMode: 'local_first',
+        events: [evt],
+      });
+      expect(res2.ok).toBe(true);
+      expect(res2.duplicateEventIds).toContain('evt-idempotent-test-1');
+    } finally {
+      if (origRaw !== null) {
+        await fs.writeFile(dbFile, origRaw, 'utf8');
+      } else {
+        await fs.rm(dbFile, { force: true });
+      }
+    }
   });
 });

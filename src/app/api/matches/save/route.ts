@@ -1,32 +1,30 @@
-import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import type { GuestPlayer, MatchRecord } from '@/types/cricket';
-import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/server/sessionCookie';
+import { getVerifiedSessionProfileId, unauthorizedResponse } from '@/lib/server/authGuard';
 import { saveMatchStateOnServer } from '@/lib/server/syncServerStore';
 
 export async function POST(req: Request) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-    const cookieProfileId = verifySessionToken(token);
+    const sessionProfileId = await getVerifiedSessionProfileId();
+    if (!sessionProfileId) {
+      return unauthorizedResponse('Authenticated session is required to save match state.');
+    }
 
     const body = (await req.json()) as {
-      actorProfileId?: string;
       match?: MatchRecord;
       newGuest?: GuestPlayer | null;
       newGuests?: GuestPlayer[];
     };
 
-    const actorProfileId = cookieProfileId ?? body.actorProfileId;
-    if (!actorProfileId || !body.match) {
+    if (!body.match) {
       return NextResponse.json(
-        { ok: false, error: 'Authenticated profile and match payload are required.' },
+        { ok: false, error: 'Match payload is required.' },
         { status: 400 }
       );
     }
 
     const result = await saveMatchStateOnServer({
-      actorProfileId,
+      actorProfileId: sessionProfileId,
       match: body.match,
       newGuest: body.newGuest ?? null,
       newGuests: body.newGuests ?? [],

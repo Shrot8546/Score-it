@@ -1,24 +1,29 @@
 import { NextResponse } from 'next/server';
 import type { MatchAssignedScorer } from '@/types/cricket';
+import { getVerifiedSessionProfileId, unauthorizedResponse } from '@/lib/server/authGuard';
 import { assignMatchScorersOnServer } from '@/lib/server/syncServerStore';
 
 export async function POST(req: Request) {
   try {
+    const sessionProfileId = await getVerifiedSessionProfileId();
+    if (!sessionProfileId) {
+      return unauthorizedResponse();
+    }
+
     const body = (await req.json()) as {
-      profileId?: string;
       matchId?: string;
       scorers?: MatchAssignedScorer[];
     };
 
-    if (!body.profileId || !body.matchId || !Array.isArray(body.scorers)) {
+    if (!body.matchId || !Array.isArray(body.scorers)) {
       return NextResponse.json(
-        { ok: false, error: 'Admin profileId, matchId, and scorers[] are required.' },
+        { ok: false, error: 'matchId and scorers[] are required.' },
         { status: 400 }
       );
     }
 
     const result = await assignMatchScorersOnServer({
-      profileId: body.profileId,
+      profileId: sessionProfileId,
       matchId: body.matchId,
       scorers: body.scorers,
     });

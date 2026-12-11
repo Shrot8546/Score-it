@@ -1,11 +1,16 @@
 import { NextResponse } from 'next/server';
 import type { BowlingAction, BowlingArm, PlayerCricketRole } from '@/types/cricket';
+import { getVerifiedSessionProfileId, unauthorizedResponse } from '@/lib/server/authGuard';
 import { promoteGuestToPlayerOnServer } from '@/lib/server/syncServerStore';
 
 export async function POST(req: Request) {
   try {
+    const sessionProfileId = await getVerifiedSessionProfileId();
+    if (!sessionProfileId) {
+      return unauthorizedResponse();
+    }
+
     const body = (await req.json()) as {
-      actorProfileId?: string;
       guestId?: string;
       fullName?: string;
       phone?: string;
@@ -19,18 +24,18 @@ export async function POST(req: Request) {
       isWicketkeeper?: boolean;
     };
 
-    if (!body.actorProfileId || !body.guestId || !body.fullName || !body.phone) {
+    if (!body.guestId || !body.fullName || !body.phone) {
       return NextResponse.json(
         {
           ok: false,
-          error: 'actorProfileId, guestId, fullName, and phone number are required.',
+          error: 'guestId, fullName, and phone number are required.',
         },
         { status: 400 }
       );
     }
 
     const result = await promoteGuestToPlayerOnServer({
-      actorProfileId: body.actorProfileId,
+      actorProfileId: sessionProfileId,
       guestId: body.guestId,
       fullName: body.fullName,
       phone: body.phone,

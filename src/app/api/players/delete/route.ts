@@ -1,24 +1,29 @@
 import { NextResponse } from 'next/server';
+import { getVerifiedSessionProfileId, unauthorizedResponse } from '@/lib/server/authGuard';
 import { deleteRegisteredPlayerOnServer } from '@/lib/server/syncServerStore';
 
 export async function POST(req: Request) {
   try {
+    const sessionProfileId = await getVerifiedSessionProfileId();
+    if (!sessionProfileId) {
+      return unauthorizedResponse();
+    }
+
     const body = (await req.json()) as {
-      profileId?: string;
       playerId?: string;
       pin?: string;
       playerName?: string;
     };
 
-    if (!body.profileId || !body.playerId || !body.pin) {
+    if (!body.playerId || !body.pin) {
       return NextResponse.json(
-        { ok: false, error: 'Admin profileId, playerId, and 4-digit PIN are required.' },
+        { ok: false, error: 'playerId and 4-digit admin PIN are required.' },
         { status: 400 }
       );
     }
 
     const result = await deleteRegisteredPlayerOnServer({
-      profileId: body.profileId,
+      profileId: sessionProfileId,
       playerId: body.playerId,
       pin: body.pin,
       playerName: body.playerName,

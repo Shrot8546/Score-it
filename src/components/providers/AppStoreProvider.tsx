@@ -21,6 +21,7 @@ import type {
   Profile,
   RegisteredPlayer,
   RuleChangeAudit,
+  ScorerConfig,
   SuperOverConfig,
   SyncEvent,
   SyncEventType,
@@ -35,8 +36,10 @@ import { fetchSupabaseState } from '@/lib/storage/supabaseSync';
 import { createInitialSeedState } from '@/lib/storage/localSeed';
 import { createDefaultMatchRules, diffMatchRules } from '@/lib/cricket/rules';
 import {
-  canScoreMatch,
+  canPerformScoringAction,
+  createDefaultScorerConfig,
   isProtectedAdminProfile,
+  type ScoringActionKind,
 } from '@/lib/cricket/permissions';
 import {
   computeMatchResult,
@@ -117,6 +120,8 @@ interface AppStoreContextValue {
   syncSettings: SyncSettings;
   syncStatus: SyncStatusState;
   syncEvents: SyncEvent[];
+  scorerConfig: ScorerConfig;
+  updateScorerConfig: (patch: Partial<ScorerConfig>) => Promise<{ ok: boolean; error?: string }>;
   updateSyncSettings: (patch: Partial<SyncSettings>) => Promise<void>;
   syncNow: (matchIdFilter?: string) => Promise<{ ok: boolean; message: string }>;
   clearSyncQueue: () => Promise<void>;
@@ -283,7 +288,9 @@ const AppStoreContext = createContext<AppStoreContextValue | null>(null);
 
 function assertCanScoreMatchForState(
   curState: AppDatabaseState,
-  match: MatchRecord
+  match: MatchRecord,
+  scorerConfig?: ScorerConfig | null,
+  action: ScoringActionKind = 'live'
 ): Profile | null {
   const actor = curState.profiles.find((p) => p.id === curState.activeProfileId) ?? null;
   const actorPlayer = actor
@@ -291,9 +298,9 @@ function assertCanScoreMatchForState(
       (actor.phone ? curState.players.find((pl) => pl.phone === actor.phone) : null) ??
       null
     : null;
-  if (!canScoreMatch(match, actor, actorPlayer)) {
+  if (!canPerformScoringAction({ match, profile: actor, player: actorPlayer, scorerConfig, action })) {
     throw new Error(
-      'Spectator mode: only the assigned match scorer or an administrator can score this match.'
+      'Permission denied: only the assigned authorized scorer or an administrator can perform this action.'
     );
   }
   return actor;
@@ -329,6 +336,13 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     deviceId: 'dev-local',
   });
   const [syncEvents, setSyncEvents] = useState<SyncEvent[]>([]);
+  const [scorerConfig, setScorerConfig] = useState<ScorerConfig>(() => createDefaultScorerConfig());
+  const scorerConfigRef = useRef<ScorerConfig>(scorerConfig);
+  const applyRemoteScorerConfig = useCallback((cfg?: ScorerConfig | null) => {
+    if (!cfg) return;
+    setScorerConfig(cfg);
+    scorerConfigRef.current = cfg;
+  }, []);
   const [syncStatus, setSyncStatus] = useState<SyncStatusState>({
     isSyncing: false,
     isOnline: true,
@@ -439,21 +453,44 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
           : pendingAll;
 
         if (toUpload.length === 0) {
+          let syncedAtServer: string | null = null;
+          let syncFetchError: string | null = null;
           try {
             const policyRes = await fetch('/api/sync');
             if (policyRes.ok) {
-              const policyJson = (await policyRes.json()) as { syncPolicy?: GlobalSyncPolicy };
-              await applyRemoteSyncPolicy(policyJson.syncPolicy);
+              const policyJson = (await policyRes.json()) as {
+                ok?: boolean;
+                syncPolicy?: GlobalSyncPolicy;
+                scorerConfig?: ScorerConfig;
+              };
+              if (policyJson.ok) {
+                await applyRemoteSyncPolicy(policyJson.syncPolicy);
+                applyRemoteScorerConfig(policyJson.scorerConfig);
+                syncedAtServer = new Date().toISOString();
+              } else {
+                syncFetchError = 'Server did not confirm sync status.';
+              }
+            } else {
+              syncFetchError = `Sync check failed (${policyRes.status})`;
             }
           } catch {
-            // Offline or unreachable; keep cached policy
+            syncFetchError = 'Unable to reach sync server.';
           }
-          const now = new Date().toISOString();
-          await saveSyncConfig({ lastSuccessfulSyncAt: now, lastError: null });
+
+          if (!syncedAtServer) {
+            setSyncStatus((prev) => ({
+              ...prev,
+              isSyncing: false,
+              lastError: syncFetchError,
+            }));
+            return { ok: false, message: syncFetchError ?? 'Unable to reach sync server.' };
+          }
+
+          await saveSyncConfig({ lastSuccessfulSyncAt: syncedAtServer, lastError: null });
           setSyncStatus((prev) => ({
             ...prev,
             isSyncing: false,
-            lastSuccessfulSyncAt: now,
+            lastSuccessfulSyncAt: syncedAtServer,
             lastError: null,
           }));
           return { ok: true, message: 'Already up to date.' };
@@ -489,6 +526,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
           conflicts?: Array<{ matchId: string; message: string }>;
           serverTimestamp?: string;
           syncPolicy?: GlobalSyncPolicy;
+          scorerConfig?: ScorerConfig;
           error?: string;
         };
 
@@ -533,6 +571,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         }
 
         await applyRemoteSyncPolicy(json.syncPolicy);
+        applyRemoteScorerConfig(json.scorerConfig);
         await saveSyncConfig({ lastSuccessfulSyncAt: serverTs, lastError: null });
         await refreshSyncQueueStats();
 
@@ -570,7 +609,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         syncingLockRef.current = false;
       }
     },
-    [applyRemoteSyncPolicy, commitState, refreshSyncQueueStats]
+    [applyRemoteScorerConfig, applyRemoteSyncPolicy, commitState, refreshSyncQueueStats]
   );
 
   const clearSyncQueue = useCallback(async () => {
@@ -603,8 +642,12 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         guestPlayers?: GuestPlayer[];
         matches?: MatchRecord[];
         pinResetRequests?: PinResetRequest[];
+        syncPolicy?: GlobalSyncPolicy;
+        scorerConfig?: ScorerConfig | null;
       };
       if (!json.ok) return;
+      if (json.syncPolicy) void applyRemoteSyncPolicy(json.syncPolicy);
+      if (json.scorerConfig) applyRemoteScorerConfig(json.scorerConfig);
 
       if (!json.authenticated || !json.activeProfile) {
         if (stateRef.current.activeProfileId) {
@@ -647,7 +690,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     } finally {
       liveRefreshLockRef.current = false;
     }
-  }, [commitState]);
+  }, [applyRemoteScorerConfig, applyRemoteSyncPolicy, commitState]);
 
   // Initial load from IndexedDB (Dexie) + legacy migration + optional Supabase sync
   useEffect(() => {
@@ -674,6 +717,8 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         guestPlayers?: GuestPlayer[];
         matches?: MatchRecord[];
         pinResetRequests?: PinResetRequest[];
+        syncPolicy?: GlobalSyncPolicy;
+        scorerConfig?: ScorerConfig | null;
       };
 
       let sessionActiveProfile: Profile | null = null;
@@ -687,12 +732,17 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
             fetch('/api/state', { cache: 'no-store' }),
           ]);
           if (policyRes.ok && !cancelled) {
-            const policyJson = (await policyRes.json()) as { syncPolicy?: GlobalSyncPolicy };
+            const policyJson = (await policyRes.json()) as {
+              syncPolicy?: GlobalSyncPolicy;
+              scorerConfig?: ScorerConfig;
+            };
             await applyRemoteSyncPolicy(policyJson.syncPolicy);
+            applyRemoteScorerConfig(policyJson.scorerConfig);
           }
           if (stateRes.ok && !cancelled) {
             const stateJson = (await stateRes.json()) as LiveSnapData;
             liveSnap = stateJson;
+            if (stateJson.scorerConfig) applyRemoteScorerConfig(stateJson.scorerConfig);
             sessionActiveProfile = stateJson.activeProfile ?? null;
             sessionProfiles = Array.isArray(stateJson.profiles) ? stateJson.profiles : [];
             if (sessionActiveProfile?.id) {
@@ -891,7 +941,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [mode, applyRemoteSyncPolicy, refreshSyncQueueStats]);
+  }, [mode, applyRemoteScorerConfig, applyRemoteSyncPolicy, refreshSyncQueueStats]);
 
   // Automatic background sync triggers: connectivity restore, app resume, and configurable timer
   useEffect(() => {
@@ -1049,6 +1099,37 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       cleanupChannel?.();
     };
   }, [mode, applyRemoteSyncPolicy, refreshLiveState]);
+
+  const updateScorerConfig = useCallback(
+    async (patch: Partial<ScorerConfig>): Promise<{ ok: boolean; error?: string }> => {
+      try {
+        const actor = assertIsAdminForState(stateRef.current);
+        void actor;
+        const res = await fetch('/api/admin/scorer-config', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(patch),
+        });
+        const json = (await res.json()) as {
+          ok?: boolean;
+          error?: string;
+          scorerConfig?: ScorerConfig;
+        };
+        if (!res.ok || !json.ok || !json.scorerConfig) {
+          return { ok: false, error: json.error ?? 'Failed to save scorer configuration.' };
+        }
+        applyRemoteScorerConfig(json.scorerConfig);
+        broadcastLiveSync();
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Failed to save scorer configuration.',
+        };
+      }
+    },
+    [applyRemoteScorerConfig, broadcastLiveSync]
+  );
 
   const updateSyncSettings = useCallback(async (patch: Partial<SyncSettings>) => {
     const curState = stateRef.current;
@@ -2077,14 +2158,15 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ actorProfileId: actor.id, match }),
       });
-      const json = (await res.json()) as { ok: boolean; error?: string };
+      const json = (await res.json()) as { ok: boolean; error?: string; match?: MatchRecord };
       if (!res.ok || !json.ok) {
         throw new Error(json.error ?? 'Failed to create match on server.');
       }
 
+      const confirmedMatch = json.match ?? match;
       commitState((prev) => ({
         ...prev,
-        matches: [match, ...prev.matches],
+        matches: [confirmedMatch, ...prev.matches],
       }));
       broadcastLiveSync();
 
@@ -2136,6 +2218,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       const json = (await res.json()) as {
         ok: boolean;
         error?: string;
+        match?: MatchRecord;
         guest?: GuestPlayer | null;
       };
       if (!res.ok || !json.ok) {
@@ -2229,11 +2312,12 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       const curMatch = stateRef.current.matches.find((m) => m.id === matchId);
       if (!curMatch) return;
       const updatedMatch: MatchRecord = { ...curMatch, ...patch };
-      await persistMatchOnServer(actor.id, updatedMatch);
+      const savedRes = await persistMatchOnServer(actor.id, updatedMatch);
+      const confirmedMatch = savedRes.match ?? updatedMatch;
 
       commitState((prev) => ({
         ...prev,
-        matches: prev.matches.map((m) => (m.id === matchId ? updatedMatch : m)),
+        matches: prev.matches.map((m) => (m.id === matchId ? confirmedMatch : m)),
       }));
       broadcastLiveSync();
     },
@@ -2452,11 +2536,12 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         teams: nextTeams,
         teamPlayers: nextTeamPlayers,
       };
-      await persistMatchOnServer(actor.id, updatedMatch);
+      const savedRes = await persistMatchOnServer(actor.id, updatedMatch);
+      const confirmedMatch = savedRes.match ?? updatedMatch;
 
       commitState((prev) => ({
         ...prev,
-        matches: prev.matches.map((m) => (m.id === matchId ? updatedMatch : m)),
+        matches: prev.matches.map((m) => (m.id === matchId ? confirmedMatch : m)),
       }));
       broadcastLiveSync();
     },
@@ -2484,11 +2569,12 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
           tp.teamId === teamId ? { ...tp, isCaptain: tp.id === teamPlayerId } : tp
         ),
       };
-      await persistMatchOnServer(actor.id, updatedMatch);
+      const savedRes = await persistMatchOnServer(actor.id, updatedMatch);
+      const confirmedMatch = savedRes.match ?? updatedMatch;
 
       commitState((prev) => ({
         ...prev,
-        matches: prev.matches.map((m) => (m.id === matchId ? updatedMatch : m)),
+        matches: prev.matches.map((m) => (m.id === matchId ? confirmedMatch : m)),
       }));
       broadcastLiveSync();
     },
@@ -2509,11 +2595,12 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         tossWinnerTeamId: params.tossWinnerTeamId,
         tossDecision: params.tossDecision,
       };
-      await persistMatchOnServer(actor.id, updatedMatch);
+      const savedRes = await persistMatchOnServer(actor.id, updatedMatch);
+      const confirmedMatch = savedRes.match ?? updatedMatch;
 
       commitState((prev) => ({
         ...prev,
-        matches: prev.matches.map((m) => (m.id === matchId ? updatedMatch : m)),
+        matches: prev.matches.map((m) => (m.id === matchId ? confirmedMatch : m)),
       }));
       broadcastLiveSync();
     },
@@ -2572,7 +2659,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       if (!existingMatch) return;
       const isLiveMatch = existingMatch.status === 'live';
       const actor = isLiveMatch
-        ? assertCanScoreMatchForState(stateRef.current, existingMatch)
+        ? assertCanScoreMatchForState(stateRef.current, existingMatch, scorerConfigRef.current, 'change_rules')
         : assertIsAdminForState(stateRef.current);
 
       const updatedMatch: MatchRecord = {
@@ -2614,7 +2701,12 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       const diffs = diffMatchRules(match.rules, newRules);
       if (diffs.length === 0) return null;
 
-      const actor = assertCanScoreMatchForState(stateRef.current, match);
+      const actor = assertCanScoreMatchForState(
+        stateRef.current,
+        match,
+        scorerConfigRef.current,
+        'change_rules'
+      );
 
       const activeInn =
         match.innings.find((i) => i.inningsNumber === match.currentInningsNumber) ??
@@ -2728,11 +2820,12 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         innings: [inn1],
       };
 
-      await persistMatchOnServer(actor.id, updatedMatch);
+      const savedRes = await persistMatchOnServer(actor.id, updatedMatch);
+      const confirmedMatch = savedRes.match ?? updatedMatch;
 
       commitState((prev) => ({
         ...prev,
-        matches: prev.matches.map((m) => (m.id === matchId ? updatedMatch : m)),
+        matches: prev.matches.map((m) => (m.id === matchId ? confirmedMatch : m)),
       }));
       broadcastLiveSync();
     },
@@ -2750,7 +2843,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     ) => {
       const match = stateRef.current.matches.find((m) => m.id === matchId);
       if (!match) return;
-      assertCanScoreMatchForState(stateRef.current, match);
+      assertCanScoreMatchForState(stateRef.current, match, scorerConfigRef.current);
       const inn1 = match.innings.find((i) => i.inningsNumber === 1);
       if (!inn1) return;
 
@@ -2804,7 +2897,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     async (matchId: string, teamPlayerId: string | null) => {
       const match = stateRef.current.matches.find((m) => m.id === matchId);
       if (!match) return;
-      assertCanScoreMatchForState(stateRef.current, match);
+      assertCanScoreMatchForState(stateRef.current, match, scorerConfigRef.current);
       commitState((prev) => ({
         ...prev,
         matches: prev.matches.map((m) =>
@@ -2855,7 +2948,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       try {
         const match = stateRef.current.matches.find((m) => m.id === matchId);
         if (!match) throw new Error('Match not found.');
-        assertCanScoreMatchForState(stateRef.current, match);
+        assertCanScoreMatchForState(stateRef.current, match, scorerConfigRef.current);
         const innings = match.innings.find((i) => i.id === inningsId);
         if (!innings) throw new Error('Innings not found.');
         if (innings.status === 'completed') throw new Error('Innings is already completed.');
@@ -2964,7 +3057,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       try {
         const match = stateRef.current.matches.find((m) => m.id === matchId);
         if (!match) return;
-        assertCanScoreMatchForState(stateRef.current, match);
+        assertCanScoreMatchForState(stateRef.current, match, scorerConfigRef.current);
         const innDeliveries = match.deliveries
           .filter((d) => d.inningsId === inningsId)
           .sort((a, b) => a.sequenceNumber - b.sequenceNumber);
@@ -3004,7 +3097,12 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       try {
         const match = stateRef.current.matches.find((m) => m.id === matchId);
         if (!match) return;
-        const actor = assertCanScoreMatchForState(stateRef.current, match);
+        const actor = assertCanScoreMatchForState(
+          stateRef.current,
+          match,
+          scorerConfigRef.current,
+          'edit_delivery'
+        );
 
         const existingTarget = match.deliveries.find(
           (d) => d.id === deliveryId && d.inningsId === inningsId
@@ -3131,7 +3229,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     async (matchId: string, inningsId: string, bowlerId: string) => {
       const match = stateRef.current.matches.find((m) => m.id === matchId);
       if (!match) return;
-      assertCanScoreMatchForState(stateRef.current, match);
+      assertCanScoreMatchForState(stateRef.current, match, scorerConfigRef.current);
       commitState((prev) => ({
         ...prev,
         matches: prev.matches.map((m) =>
@@ -3157,7 +3255,12 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     async (matchId: string, inningsId: string) => {
       const match = stateRef.current.matches.find((m) => m.id === matchId);
       if (!match) return;
-      assertCanScoreMatchForState(stateRef.current, match);
+      assertCanScoreMatchForState(
+        stateRef.current,
+        match,
+        scorerConfigRef.current,
+        'end_innings'
+      );
       const inn = match.innings.find((i) => i.id === inningsId);
       if (!inn || !inn.currentNonStrikerId) return;
 
@@ -3195,7 +3298,12 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     async (matchId: string, inningsId: string) => {
       const match = stateRef.current.matches.find((m) => m.id === matchId);
       if (!match) return;
-      assertCanScoreMatchForState(stateRef.current, match);
+      assertCanScoreMatchForState(
+        stateRef.current,
+        match,
+        scorerConfigRef.current,
+        'end_innings'
+      );
       const inn = match.innings.find((i) => i.id === inningsId);
       if (!inn || inn.status === 'completed') return;
 
@@ -3234,7 +3342,12 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     ) => {
       const match = stateRef.current.matches.find((m) => m.id === matchId);
       if (!match) return;
-      assertCanScoreMatchForState(stateRef.current, match);
+      assertCanScoreMatchForState(
+        stateRef.current,
+        match,
+        scorerConfigRef.current,
+        'end_innings'
+      );
       const inn = match.innings.find((i) => i.id === inningsId);
       if (!inn || inn.status !== 'in_progress') return;
 
@@ -3297,7 +3410,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     async (matchId: string, config: SuperOverConfig) => {
       const match = stateRef.current.matches.find((m) => m.id === matchId);
       if (!match) return;
-      assertCanScoreMatchForState(stateRef.current, match);
+      assertCanScoreMatchForState(stateRef.current, match, scorerConfigRef.current);
 
       const teamA = match.teams.find((t) => t.side === 'A');
       const teamB = match.teams.find((t) => t.side === 'B');
@@ -3379,7 +3492,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     ) => {
       const match = stateRef.current.matches.find((m) => m.id === matchId);
       if (!match) return;
-      assertCanScoreMatchForState(stateRef.current, match);
+      assertCanScoreMatchForState(stateRef.current, match, scorerConfigRef.current);
 
       const orderedSo = [...match.innings]
         .filter((i) => i.isSuperOver || i.inningsNumber >= 3)
@@ -3468,6 +3581,8 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     syncSettings,
     syncStatus,
     syncEvents,
+    scorerConfig,
+    updateScorerConfig,
     updateSyncSettings,
     syncNow,
     clearSyncQueue,

@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Award, Flame, Shield, Star } from 'lucide-react';
+import { Award, BarChart3, Flame, Shield, Star } from 'lucide-react';
 import { useAppStore } from '@/components/providers/AppStoreProvider';
 import { computePlayerCareerStats } from '@/lib/cricket/engine';
 import { Badge } from '@/components/ui/badge';
@@ -150,13 +150,15 @@ export default function LeaderboardsPage() {
   }, [playerRows, category]);
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-extrabold text-black">ScoreIt Leaderboards</h1>
-        <p className="text-xs text-zinc-500">
-          11 rankings with qualification rules across {filteredMatches.length} match
-          {filteredMatches.length === 1 ? '' : 'es'}
-        </p>
+    <div className="space-y-3.5">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <BarChart3 className="h-4.5 w-4.5 text-amber-500" />
+          <h1 className="text-base font-extrabold text-black">Leaderboards</h1>
+        </div>
+        <Badge variant="outline" className="text-[10px]">
+          {filteredMatches.length} {filteredMatches.length === 1 ? 'Match' : 'Matches'}
+        </Badge>
       </div>
 
       {/* Time / Match Scope Filters */}
@@ -200,10 +202,18 @@ export default function LeaderboardsPage() {
                 : 'border-zinc-200 bg-white text-zinc-500 hover:text-zinc-800'
             )}
           >
-            {c.group === 'Batting' && <Flame className="h-3 w-3" />}
-            {c.group === 'Bowling' && <Award className="h-3 w-3" />}
-            {c.group === 'Fielding' && <Shield className="h-3 w-3" />}
-            {c.group === 'MVP' && <Star className="h-3 w-3" />}
+            {c.group === 'Batting' && (
+              <Flame className={cn('h-3 w-3', category === c.id ? 'text-orange-400' : 'text-orange-600')} />
+            )}
+            {c.group === 'Bowling' && (
+              <Award className={cn('h-3 w-3', category === c.id ? 'text-emerald-400' : 'text-emerald-600')} />
+            )}
+            {c.group === 'Fielding' && (
+              <Shield className={cn('h-3 w-3', category === c.id ? 'text-sky-400' : 'text-sky-600')} />
+            )}
+            {c.group === 'MVP' && (
+              <Star className={cn('h-3 w-3', category === c.id ? 'text-amber-400' : 'text-amber-500')} />
+            )}
             <span>{c.label}</span>
           </button>
         ))}

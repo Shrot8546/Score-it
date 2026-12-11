@@ -58,6 +58,7 @@ const SCORING_MODE_OPTIONS: Array<{ id: ScoringSyncMode; title: string; desc: st
 export function SyncStatusBadge({ onClick }: { onClick?: () => void }) {
   const { syncStatus } = useAppStore();
 
+  const hasError = syncStatus.failedCount > 0 || Boolean(syncStatus.lastError);
   const label = !syncStatus.isOnline
     ? 'Offline'
     : syncStatus.isSyncing
@@ -66,7 +67,11 @@ export function SyncStatusBadge({ onClick }: { onClick?: () => void }) {
         ? `${syncStatus.failedCount} Failed`
         : syncStatus.pendingCount > 0
           ? `${syncStatus.pendingCount} Pending`
-          : 'Synced';
+          : syncStatus.lastError
+            ? 'Sync Failed'
+            : !syncStatus.lastSuccessfulSyncAt
+              ? 'Not Synced'
+              : 'Synced';
 
   return (
     <button
@@ -76,19 +81,21 @@ export function SyncStatusBadge({ onClick }: { onClick?: () => void }) {
         'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer',
         !syncStatus.isOnline
           ? 'border-zinc-600 bg-zinc-200/70 text-zinc-700'
-          : syncStatus.failedCount > 0
+          : hasError
             ? 'border-red-500/40 bg-red-500/15 text-red-600'
-            : syncStatus.pendingCount > 0
-              ? 'border-zinc-600 bg-zinc-100 text-zinc-800'
+            : syncStatus.pendingCount > 0 || !syncStatus.lastSuccessfulSyncAt
+              ? 'border-zinc-400 bg-zinc-100 text-zinc-800'
               : 'border-zinc-200 bg-white text-zinc-700'
       )}
-      title="Local-first sync status"
+      title={syncStatus.lastError ?? 'Local-first sync status'}
     >
       {!syncStatus.isOnline ? (
         <WifiOff className="h-3 w-3" />
       ) : syncStatus.isSyncing ? (
         <RefreshCw className="h-3 w-3 animate-spin" />
-      ) : syncStatus.pendingCount > 0 ? (
+      ) : hasError ? (
+        <AlertTriangle className="h-3 w-3" />
+      ) : syncStatus.pendingCount > 0 || !syncStatus.lastSuccessfulSyncAt ? (
         <Clock className="h-3 w-3" />
       ) : (
         <Cloud className="h-3 w-3" />

@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   canAssignMatchScorer,
   canManageMatches,
+  canPerformScoringAction,
   canScoreMatch,
+  createDefaultScorerConfig,
   getMatchScorerNames,
   isProtectedAdminProfile,
+  resolveConfiguredDefaultScorers,
 } from '../permissions';
 import type { Profile, RegisteredPlayer } from '@/types/cricket';
 
@@ -110,5 +113,105 @@ describe('permissions & match scorer rules', () => {
       ],
     });
     expect(names).toEqual(['Rohan Sharma (EGL)', 'Vikram Patel (HWK)']);
+  });
+
+  it('resolves administrator default scorers and rejects unconfigured/unauthorized scorers', () => {
+    const emptyCfg = createDefaultScorerConfig();
+    const emptyRes = resolveConfiguredDefaultScorers({
+      scorerConfig: emptyCfg,
+      profiles: [adminShrot, unassignedScorerProfile, playerOne],
+      players: [playerOneRecord],
+    });
+    expect(emptyRes.ok).toBe(false);
+
+    const unauthorizedCfg = {
+      ...createDefaultScorerConfig(),
+      defaultScorerProfileId: playerOne.id,
+    };
+    const unauthorizedRes = resolveConfiguredDefaultScorers({
+      scorerConfig: unauthorizedCfg,
+      profiles: [adminShrot, unassignedScorerProfile, playerOne],
+      players: [playerOneRecord],
+    });
+    expect(unauthorizedRes.ok).toBe(false);
+
+    const validCfg = {
+      ...createDefaultScorerConfig(),
+      defaultScorerProfileId: unassignedScorerProfile.id,
+    };
+    const validRes = resolveConfiguredDefaultScorers({
+      scorerConfig: validCfg,
+      profiles: [adminShrot, unassignedScorerProfile, playerOne],
+      players: [playerOneRecord],
+    });
+    expect(validRes.ok).toBe(true);
+    expect(validRes.assignedScorers).toHaveLength(1);
+    expect(validRes.assignedScorers[0].profileId).toBe(unassignedScorerProfile.id);
+  });
+
+  it('enforces granular scorer permissions alongside role & match assignment', () => {
+    const cfg = {
+      ...createDefaultScorerConfig(),
+      defaultScorerProfileId: unassignedScorerProfile.id,
+      permissions: {
+        canScoreLive: true,
+        canEditDeliveries: false,
+        canChangeRulesMidMatch: false,
+        canEndInnings: true,
+      },
+    };
+    const matchWithAuthScorer = {
+      assignedScorers: [
+        { id: 's2', profileId: unassignedScorerProfile.id, playerId: null, name: 'Vikram Patel' },
+      ],
+    };
+
+    expect(
+      canPerformScoringAction({
+        match: matchWithAuthScorer,
+        profile: unassignedScorerProfile,
+        scorerConfig: cfg,
+        action: 'live',
+      })
+    ).toBe(true);
+    expect(
+      canPerformScoringAction({
+        match: matchWithAuthScorer,
+        profile: unassignedScorerProfile,
+        scorerConfig: cfg,
+        action: 'edit_delivery',
+      })
+    ).toBe(false);
+    expect(
+      canPerformScoringAction({
+        match: matchWithAuthScorer,
+        profile: unassignedScorerProfile,
+        scorerConfig: cfg,
+        action: 'change_rules',
+      })
+    ).toBe(false);
+    expect(
+      canPerformScoringAction({
+        match: matchWithAuthScorer,
+        profile: adminShrot,
+        scorerConfig: cfg,
+        action: 'edit_delivery',
+      })
+    ).toBe(true);
+
+    // Demoted player cannot score even if present in assignedScorers
+    expect(
+      canPerformScoringAction({
+        match: {
+          assignedScorers: [
+            { id: 's1', profileId: playerOne.id, playerId: playerOneRecord.id, name: 'Rohan Sharma' },
+          ],
+        },
+        profile: playerOne,
+        player: playerOneRecord,
+        scorerConfig: cfg,
+        action: 'live',
+      })
+    ).toBe(false);
   });
 });

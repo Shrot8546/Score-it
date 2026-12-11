@@ -35,16 +35,16 @@ export default function MatchesPage() {
   }, [state.matches, filter]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-extrabold text-black">Matches</h1>
-          <p className="text-xs text-zinc-500">Live games, setup drafts, and Sunday history</p>
+        <div className="flex items-center gap-2">
+          <Trophy className="h-4.5 w-4.5 text-emerald-600" />
+          <h1 className="text-base font-extrabold text-black">Matches</h1>
         </div>
         {isAdmin && (
           <Button asChild size="sm">
             <Link href="/matches/new">
-              <Plus className="h-4 w-4" /> New Match
+              <Plus className="h-4 w-4 text-emerald-400" /> New
             </Link>
           </Button>
         )}

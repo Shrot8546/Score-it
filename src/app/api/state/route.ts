@@ -19,6 +19,7 @@ export async function GET() {
         guestPlayers: [],
         matches: [],
         pinResetRequests: [],
+        scorerConfig: null,
       });
     }
 

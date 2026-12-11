@@ -14,11 +14,19 @@ import type {
   RegisteredPlayer,
   GuestPlayer,
   Profile,
+  ScorerConfig,
   SyncEvent,
   SyncFrequencyMode,
   ScoringSyncMode,
 } from '@/types/cricket';
-import { isProtectedAdminProfile } from '@/lib/cricket/permissions';
+import {
+  canPerformScoringAction,
+  createDefaultScorerConfig,
+  isAuthorizedScorerRole,
+  isProtectedAdminProfile,
+  resolveConfiguredDefaultScorers,
+  type ScoringActionKind,
+} from '@/lib/cricket/permissions';
 import { fetchSupabaseState } from '@/lib/storage/supabaseSync';
 import {
   hashPin,
@@ -35,6 +43,7 @@ export interface ServerDatabaseFile {
   matches: MatchRecord[];
   processedEventIds: string[];
   syncPolicy?: GlobalSyncPolicy;
+  scorerConfig?: ScorerConfig;
   lastUpdatedAt: string;
 }
 
@@ -74,6 +83,7 @@ async function ensureReadStore(): Promise<ServerDatabaseFile> {
       matches: parsed.matches ?? [],
       processedEventIds: parsed.processedEventIds ?? [],
       syncPolicy: parsed.syncPolicy ?? DEFAULT_SYNC_POLICY,
+      scorerConfig: parsed.scorerConfig ?? createDefaultScorerConfig(),
       lastUpdatedAt: parsed.lastUpdatedAt ?? new Date().toISOString(),
     };
   } catch {
@@ -84,6 +94,7 @@ async function ensureReadStore(): Promise<ServerDatabaseFile> {
       matches: [],
       processedEventIds: [],
       syncPolicy: DEFAULT_SYNC_POLICY,
+      scorerConfig: createDefaultScorerConfig(),
       lastUpdatedAt: new Date().toISOString(),
     };
   }
@@ -99,374 +110,637 @@ async function persistBatchToSupabase(params: {
   events: SyncEvent[];
   snapshot?: Partial<AppDatabaseState>;
   serverTimestamp: string;
+  existingMatchIds?: Set<string>;
+  canWriteSetup?: boolean;
 }): Promise<{ ok: boolean; warning?: string }> {
   const admin = getSupabaseAdmin();
   if (!admin) return { ok: false };
 
   try {
-    // Quick probe to verify migrations have been applied
-    const probe = await admin.from('players').select('id').limit(1);
-    if (probe.error) {
-      return { ok: false, warning: probe.error.message };
-    }
+    const topLevelWrites: Promise<{ error: { message: string } | null }>[] = [];
 
     if (params.snapshot?.profiles?.length) {
-      await admin.from('profiles').upsert(
-        params.snapshot.profiles.map((p) => ({
-          id: p.id,
-          auth_user_id: p.authUserId,
-          username: p.username ?? null,
-          phone: p.phone || null,
-          full_name: p.fullName,
-          email: p.email,
-          avatar_url: p.avatarUrl,
-          role: isProtectedAdminProfile(p) ? 'admin' : p.role,
-          tour_completed: Boolean(p.tourCompleted),
-        })),
-        { onConflict: 'id' }
+      topLevelWrites.push(
+        Promise.resolve(
+          admin.from('profiles').upsert(
+            params.snapshot.profiles.map((p) => ({
+              id: p.id,
+              auth_user_id: p.authUserId,
+              username: p.username ?? null,
+              phone: p.phone || null,
+              full_name: p.fullName,
+              email: p.email,
+              avatar_url: p.avatarUrl,
+              role: isProtectedAdminProfile(p) ? 'admin' : p.role,
+              tour_completed: Boolean(p.tourCompleted),
+            })),
+            { onConflict: 'id' }
+          )
+        )
       );
     }
 
     if (params.snapshot?.players?.length) {
-      await admin.from('players').upsert(
-        params.snapshot.players.map((p) => ({
-          id: p.id,
-          player_uid: p.playerUid,
-          profile_id: p.profileId,
-          full_name: p.fullName,
-          phone: p.phone,
-          email: p.email,
-          avatar_url: p.avatarUrl,
-          batting_style: p.battingStyle,
-          bowling_style: p.bowlingStyle,
-          player_role: p.playerRole ?? 'all_rounder',
-          bowling_arm: p.bowlingArm ?? null,
-          bowling_action: p.bowlingAction ?? null,
-          is_wicketkeeper: Boolean(p.isWicketkeeper),
-          is_active: p.isActive,
-          is_archived: Boolean(p.isArchived),
-        })),
-        { onConflict: 'id' }
+      topLevelWrites.push(
+        Promise.resolve(
+          admin.from('players').upsert(
+            params.snapshot.players.map((p) => ({
+              id: p.id,
+              player_uid: p.playerUid,
+              profile_id: p.profileId,
+              full_name: p.fullName,
+              phone: p.phone,
+              email: p.email,
+              avatar_url: p.avatarUrl,
+              batting_style: p.battingStyle,
+              bowling_style: p.bowlingStyle,
+              player_role: p.playerRole ?? 'all_rounder',
+              bowling_arm: p.bowlingArm ?? null,
+              bowling_action: p.bowlingAction ?? null,
+              is_wicketkeeper: Boolean(p.isWicketkeeper),
+              is_active: p.isActive,
+              is_archived: Boolean(p.isArchived),
+            })),
+            { onConflict: 'id' }
+          )
+        )
       );
     }
 
     if (params.snapshot?.guestPlayers?.length) {
-      await admin.from('guest_players').upsert(
-        params.snapshot.guestPlayers.map((g) => ({
-          id: g.id,
-          guest_uid: g.guestUid,
-          full_name: g.fullName,
-          phone: g.phone,
-          email: g.email,
-          created_for_match_id: g.createdForMatchId,
-          linked_player_id: g.linkedPlayerId,
-          linked_at: g.linkedAt,
-        })),
-        { onConflict: 'id' }
+      topLevelWrites.push(
+        Promise.resolve(
+          admin.from('guest_players').upsert(
+            params.snapshot.guestPlayers.map((g) => ({
+              id: g.id,
+              guest_uid: g.guestUid,
+              full_name: g.fullName,
+              phone: g.phone,
+              email: g.email,
+              created_for_match_id: g.createdForMatchId,
+              linked_player_id: g.linkedPlayerId,
+              linked_at: g.linkedAt,
+            })),
+            { onConflict: 'id' }
+          )
+        )
       );
     }
 
-    if (params.snapshot?.matches?.length) {
-      for (const m of params.snapshot.matches) {
-        const { error: mErr } = await admin.from('matches').upsert(
-          {
-            id: m.id,
-            match_name: m.matchName,
-            format: m.format,
-            overs_per_innings: m.oversPerInnings,
-            players_per_team: m.playersPerTeam,
-            total_innings: m.totalInnings,
-            status: m.status,
-            toss_winner_team_id: null,
-            toss_decision: m.tossDecision,
-            current_innings_number: m.currentInningsNumber,
-            started_at: m.startedAt,
-            completed_at: m.completedAt,
-            super_over_config: m.superOverConfig ?? null,
-            assigned_scorers: m.assignedScorers ?? [],
-            authoritative_device_id: m.authoritativeDeviceId ?? params.deviceId,
-            last_synced_at: params.serverTimestamp,
-          },
-          { onConflict: 'id' }
-        );
-        if (mErr) return { ok: false, warning: `matches: ${mErr.message}` };
+    if (topLevelWrites.length > 0) {
+      const topRes = await Promise.all(topLevelWrites);
+      const topErr = topRes.find((r) => r.error)?.error;
+      if (topErr) return { ok: false, warning: topErr.message };
+    }
 
-        const { error: rErr } = await admin.from('match_rules').upsert(
-          {
-            id: m.rules.id,
-            match_id: m.id,
-            no_ball_penalty_runs: m.rules.noBallPenaltyRuns,
-            no_ball_batter_can_score_off_bat: m.rules.noBallBatterCanScoreOffBat,
-            no_ball_additional_running_allowed: m.rules.noBallAdditionalRunningAllowed,
-            no_ball_batter_runs_count_in_stats: m.rules.noBallBatterRunsCountInStats,
-            no_ball_free_hit_awarded: m.rules.noBallFreeHitAwarded,
-            no_ball_counts_as_legal: m.rules.noBallCountsAsLegal,
-            wide_rule_mode: m.rules.wideRuleMode,
-            wide_custom_penalty_runs: m.rules.wideCustomPenaltyRuns,
-            wide_consecutive_sequence: m.rules.wideConsecutiveSequence,
-            wide_sequence_overflow: m.rules.wideSequenceOverflow,
-            wide_batters_can_run_additional: m.rules.wideBattersCanRunAdditional,
-            wide_additional_runs_added_to_team: m.rules.wideAdditionalRunsAddedToTeam,
-            wide_additional_runs_count_as_batter_runs: m.rules.wideAdditionalRunsCountAsBatterRuns,
-            wide_counts_as_legal: m.rules.wideCountsAsLegal,
-            byes_enabled: m.rules.byesEnabled,
-            leg_byes_enabled: m.rules.legByesEnabled,
-            run_out_rule: m.rules.runOutRule,
-            retired_hurt_allowed: m.rules.retiredHurtAllowed,
-            retired_out_allowed: m.rules.retiredOutAllowed,
-            max_wickets: m.rules.maxWickets,
-            max_overs: m.rules.maxOvers,
-            max_overs_per_bowler: m.rules.maxOversPerBowler,
-            powerplay_overs: m.rules.powerplayOvers ?? null,
-            free_hit_carries_over_on_extras: m.rules.freeHitCarriesOverOnExtras,
-            overthrow_runs_allowed: m.rules.overthrowRunsAllowed,
-            penalty_runs_allowed: m.rules.penaltyRunsAllowed,
-            last_man_batting: m.rules.lastManBatting,
-            one_tip_one_hand_catch: m.rules.oneTipOneHandCatch,
-            custom_rules: m.rules.customRules,
-            rules_confirmed: m.rules.rulesConfirmed,
-          },
-          { onConflict: 'match_id' }
-        );
-        if (rErr) return { ok: false, warning: `match_rules: ${rErr.message}` };
+    const eventsByMatchId = new Map<string, SyncEvent[]>();
+    for (const ev of params.events) {
+      if (!ev.matchId) continue;
+      const list = eventsByMatchId.get(ev.matchId);
+      if (list) list.push(ev);
+      else eventsByMatchId.set(ev.matchId, [ev]);
+    }
 
-        if (m.teams.length > 0) {
-          const { error: tErr } = await admin.from('teams').upsert(
-            m.teams.map((t) => ({
-              id: t.id,
-              match_id: m.id,
-              side: t.side,
-              name: t.name,
-              short_name: t.shortName,
-            })),
-            { onConflict: 'id' }
-          );
-          if (tErr) return { ok: false, warning: `teams: ${tErr.message}` };
+    const upsertMatchChildData = async (m: MatchRecord): Promise<string | null> => {
+      const matchEvents = eventsByMatchId.get(m.id) ?? [];
+      const existsOnServer = Boolean(params.existingMatchIds?.has(m.id));
+      const hasFullSetupUpsert =
+        !existsOnServer ||
+        matchEvents.length === 0 ||
+        matchEvents.some((ev) => {
+          if (ev.eventType !== 'match_upserted') return false;
+          const p = ev.payload as { playerOfMatchTeamPlayerId?: unknown } | null;
+          return !(p && 'playerOfMatchTeamPlayerId' in p && Object.keys(p).length === 1);
+        });
+      const hasUndo = matchEvents.some((ev) => ev.eventType === 'delivery_undone');
+      const hasEdit = matchEvents.some((ev) => ev.eventType === 'delivery_edited');
+      const hasRuleChange = matchEvents.some((ev) => ev.eventType === 'rule_changed');
+
+      const touchedIds = new Set<string>();
+      let hasOpaqueDeliveryEvent = false;
+      for (const ev of matchEvents) {
+        if (ev.eventType === 'delivery_recorded' || ev.eventType === 'delivery_edited') {
+          const p = ev.payload as {
+            deliveryId?: string;
+            id?: string;
+            delivery?: { id?: string };
+          } | null;
+          const did = p?.delivery?.id ?? p?.deliveryId ?? p?.id;
+          if (did) touchedIds.add(did);
+          else hasOpaqueDeliveryEvent = true;
+        }
+      }
+
+      const deliveriesToUpsert =
+        hasFullSetupUpsert || hasUndo || hasEdit || hasOpaqueDeliveryEvent || touchedIds.size === 0
+          ? m.deliveries
+          : m.deliveries.filter((d) => touchedIds.has(d.id));
+
+      const mapDeliveryRow = (d: MatchRecord['deliveries'][number]) => ({
+        id: d.id,
+        match_id: m.id,
+        innings_id: d.inningsId,
+        sequence_number: d.sequenceNumber,
+        over_number: d.overNumber,
+        ball_number: d.ballNumber,
+        striker_id: d.strikerId,
+        non_striker_id: d.nonStrikerId,
+        bowler_id: d.bowlerId,
+        batter_runs: d.batterRuns,
+        extras: d.extras,
+        extra_type: d.extraType,
+        penalty_runs: d.penaltyRuns,
+        running_runs: d.runningRuns,
+        total_runs: d.totalRuns,
+        is_wicket: d.isWicket,
+        dismissal_type: d.dismissalType,
+        shot_direction: d.shotDirection,
+        is_legal_delivery: d.isLegalDelivery,
+        is_free_hit: d.isFreeHit,
+        consecutive_wide_seq: d.consecutiveWideSeq,
+        is_boundary_four: d.isBoundaryFour,
+        is_boundary_six: d.isBoundarySix,
+        notes: d.notes,
+        client_mutation_id: d.clientMutationId,
+        recorded_at: d.recordedAt,
+      });
+
+      const mapInningsRow = (i: MatchRecord['innings'][number]) => ({
+        id: i.id,
+        match_id: m.id,
+        innings_number: i.inningsNumber,
+        batting_team_id: i.battingTeamId,
+        bowling_team_id: i.bowlingTeamId,
+        target_runs: i.targetRuns,
+        status: i.status,
+        total_runs: i.totalRuns,
+        total_wickets: i.totalWickets,
+        legal_balls: i.legalBalls,
+        extras_total: i.extrasTotal,
+        opening_striker_id: i.openingStrikerId,
+        opening_non_striker_id: i.openingNonStrikerId,
+        opening_bowler_id: i.openingBowlerId,
+        current_striker_id: i.currentStrikerId,
+        current_non_striker_id: i.currentNonStrikerId,
+        current_bowler_id: i.currentBowlerId,
+        free_hit_active: i.freeHitActive,
+        consecutive_wides: i.consecutiveWides,
+        started_at: i.startedAt,
+        completed_at: i.completedAt,
+        is_super_over: Boolean(i.isSuperOver),
+        super_over_overs: i.superOverOvers ?? null,
+        super_over_max_wickets: i.superOverMaxWickets ?? null,
+        allowed_batter_ids: i.allowedBatterIds ?? [],
+        batter_changes: i.batterChanges ?? [],
+      });
+
+      const rulesPayload = {
+        id: m.rules.id,
+        match_id: m.id,
+        no_ball_penalty_runs: m.rules.noBallPenaltyRuns,
+        no_ball_batter_can_score_off_bat: m.rules.noBallBatterCanScoreOffBat,
+        no_ball_additional_running_allowed: m.rules.noBallAdditionalRunningAllowed,
+        no_ball_batter_runs_count_in_stats: m.rules.noBallBatterRunsCountInStats,
+        no_ball_free_hit_awarded: m.rules.noBallFreeHitAwarded,
+        no_ball_counts_as_legal: m.rules.noBallCountsAsLegal,
+        wide_rule_mode: m.rules.wideRuleMode,
+        wide_custom_penalty_runs: m.rules.wideCustomPenaltyRuns,
+        wide_consecutive_sequence: m.rules.wideConsecutiveSequence,
+        wide_sequence_overflow: m.rules.wideSequenceOverflow,
+        wide_batters_can_run_additional: m.rules.wideBattersCanRunAdditional,
+        wide_additional_runs_added_to_team: m.rules.wideAdditionalRunsAddedToTeam,
+        wide_additional_runs_count_as_batter_runs: m.rules.wideAdditionalRunsCountAsBatterRuns,
+        wide_counts_as_legal: m.rules.wideCountsAsLegal,
+        byes_enabled: m.rules.byesEnabled,
+        leg_byes_enabled: m.rules.legByesEnabled,
+        run_out_rule: m.rules.runOutRule,
+        retired_hurt_allowed: m.rules.retiredHurtAllowed,
+        retired_out_allowed: m.rules.retiredOutAllowed,
+        max_wickets: m.rules.maxWickets,
+        max_overs: m.rules.maxOvers,
+        max_overs_per_bowler: m.rules.maxOversPerBowler,
+        powerplay_overs: m.rules.powerplayOvers ?? null,
+        free_hit_carries_over_on_extras: m.rules.freeHitCarriesOverOnExtras,
+        overthrow_runs_allowed: m.rules.overthrowRunsAllowed,
+        penalty_runs_allowed: m.rules.penaltyRunsAllowed,
+        last_man_batting: m.rules.lastManBatting,
+        one_tip_one_hand_catch: m.rules.oneTipOneHandCatch,
+        custom_rules: m.rules.customRules,
+        rules_confirmed: m.rules.rulesConfirmed,
+      };
+
+      if (!hasFullSetupUpsert) {
+        // Fast live-scoring path: existing match, only touch changed match fields, innings, and delta deliveries
+        const matchPatch: Record<string, unknown> = {
+          status: m.status,
+          current_innings_number: m.currentInningsNumber,
+          started_at: m.startedAt,
+          completed_at: m.completedAt,
+          super_over_config: m.superOverConfig ?? null,
+          authoritative_device_id: m.authoritativeDeviceId ?? params.deviceId,
+          last_synced_at: params.serverTimestamp,
+        };
+        if (params.canWriteSetup) {
+          matchPatch.assigned_scorers = m.assignedScorers ?? [];
+          matchPatch.toss_decision = m.tossDecision;
+          matchPatch.toss_winner_team_id = m.tossWinnerTeamId;
         }
 
-        if (m.attendance.length > 0) {
-          const { error: aErr } = await admin.from('match_attendance').upsert(
-            m.attendance.map((a) => ({
-              id: a.id,
-              match_id: m.id,
-              player_id: a.playerId,
-              guest_player_id: a.guestPlayerId,
-              is_available: a.isAvailable,
-              checked_in_at: a.checkedInAt,
-            })),
-            { onConflict: 'id' }
-          );
-          if (aErr) return { ok: false, warning: `match_attendance: ${aErr.message}` };
-        }
-
-        if (m.teamPlayers.length > 0) {
-          const { error: tpErr } = await admin.from('team_players').upsert(
-            m.teamPlayers.map((tp) => ({
-              id: tp.id,
-              match_id: m.id,
-              team_id: tp.teamId,
-              attendance_id: tp.attendanceId,
-              player_id: tp.playerId,
-              guest_player_id: tp.guestPlayerId,
-              display_name: tp.displayName,
-              is_captain: tp.isCaptain,
-              batting_order: tp.battingOrder,
-            })),
-            { onConflict: 'id' }
-          );
-          if (tpErr) return { ok: false, warning: `team_players: ${tpErr.message}` };
-        }
-
-        for (const t of m.teams) {
-          if (t.captainTeamPlayerId) {
-            const { error: capErr } = await admin
-              .from('teams')
-              .update({ captain_team_player_id: t.captainTeamPlayerId })
-              .eq('id', t.id);
-            if (capErr) return { ok: false, warning: `teams.captain: ${capErr.message}` };
-          }
-        }
-        if (m.tossWinnerTeamId) {
-          const { error: tossErr } = await admin
-            .from('matches')
-            .update({ toss_winner_team_id: m.tossWinnerTeamId })
-            .eq('id', m.id);
-          if (tossErr) return { ok: false, warning: `matches.toss: ${tossErr.message}` };
-        }
-
+        const wave1: Array<Promise<{ error: { message: string } | null }>> = [
+          Promise.resolve(admin.from('matches').update(matchPatch).eq('id', m.id)),
+        ];
         if (m.innings.length > 0) {
-          const { error: iErr } = await admin.from('innings').upsert(
-            m.innings.map((i) => ({
-              id: i.id,
-              match_id: m.id,
-              innings_number: i.inningsNumber,
-              batting_team_id: i.battingTeamId,
-              bowling_team_id: i.bowlingTeamId,
-              target_runs: i.targetRuns,
-              status: i.status,
-              total_runs: i.totalRuns,
-              total_wickets: i.totalWickets,
-              legal_balls: i.legalBalls,
-              extras_total: i.extrasTotal,
-              opening_striker_id: i.openingStrikerId,
-              opening_non_striker_id: i.openingNonStrikerId,
-              opening_bowler_id: i.openingBowlerId,
-              current_striker_id: i.currentStrikerId,
-              current_non_striker_id: i.currentNonStrikerId,
-              current_bowler_id: i.currentBowlerId,
-              free_hit_active: i.freeHitActive,
-              consecutive_wides: i.consecutiveWides,
-              started_at: i.startedAt,
-              completed_at: i.completedAt,
-              is_super_over: Boolean(i.isSuperOver),
-              super_over_overs: i.superOverOvers ?? null,
-              super_over_max_wickets: i.superOverMaxWickets ?? null,
-              allowed_batter_ids: i.allowedBatterIds ?? [],
-              batter_changes: i.batterChanges ?? [],
-            })),
-            { onConflict: 'id' }
+          wave1.push(
+            Promise.resolve(admin.from('innings').upsert(m.innings.map(mapInningsRow), { onConflict: 'id' }))
           );
-          if (iErr) return { ok: false, warning: `innings: ${iErr.message}` };
         }
-
-        const keepIds = new Set(m.deliveries.map((d) => d.id));
-        const { data: existingDelivIds } = await admin
-          .from('deliveries')
-          .select('id')
-          .eq('match_id', m.id);
-        const undoneIds = (existingDelivIds ?? [])
-          .map((row) => row.id)
-          .filter((id) => !keepIds.has(id));
-        if (undoneIds.length > 0) {
-          const { error: delErr } = await admin.from('deliveries').delete().in('id', undoneIds);
-          if (delErr) return { ok: false, warning: `deliveries.delete: ${delErr.message}` };
-        }
-
-        if (m.deliveries.length > 0) {
-          const { error: dErr } = await admin.from('deliveries').upsert(
-            m.deliveries.map((d) => ({
-              id: d.id,
-              match_id: m.id,
-              innings_id: d.inningsId,
-              sequence_number: d.sequenceNumber,
-              over_number: d.overNumber,
-              ball_number: d.ballNumber,
-              striker_id: d.strikerId,
-              non_striker_id: d.nonStrikerId,
-              bowler_id: d.bowlerId,
-              batter_runs: d.batterRuns,
-              extras: d.extras,
-              extra_type: d.extraType,
-              penalty_runs: d.penaltyRuns,
-              running_runs: d.runningRuns,
-              total_runs: d.totalRuns,
-              is_wicket: d.isWicket,
-              dismissal_type: d.dismissalType,
-              shot_direction: d.shotDirection,
-              is_legal_delivery: d.isLegalDelivery,
-              is_free_hit: d.isFreeHit,
-              consecutive_wide_seq: d.consecutiveWideSeq,
-              is_boundary_four: d.isBoundaryFour,
-              is_boundary_six: d.isBoundarySix,
-              notes: d.notes,
-              client_mutation_id: d.clientMutationId,
-              recorded_at: d.recordedAt,
-            })),
-            { onConflict: 'id' }
-          );
-          if (dErr) return { ok: false, warning: `deliveries: ${dErr.message}` };
-
-          const wickets = m.deliveries
-            .map((d) => d.wicket)
-            .filter((w): w is NonNullable<typeof w> => Boolean(w));
-          if (wickets.length > 0) {
-            const { error: wErr } = await admin.from('wickets').upsert(
-              wickets.map((w) => ({
-                id: w.id,
-                match_id: w.matchId,
-                innings_id: w.inningsId,
-                delivery_id: w.deliveryId,
-                dismissed_team_player_id: w.dismissedTeamPlayerId,
-                bowler_team_player_id: w.bowlerTeamPlayerId,
-                fielder_team_player_id: w.fielderTeamPlayerId,
-                new_batter_team_player_id: w.newBatterTeamPlayerId,
-                dismissal_type: w.dismissalType,
-                counts_as_team_wicket: w.countsAsTeamWicket,
-                counts_for_bowler: w.countsForBowler,
-                crossed_before_dismissal: w.crossedBeforeDismissal,
-                wicket_number: w.wicketNumber,
-                team_score_at_fall: w.teamScoreAtFall,
-                overs_at_fall: w.oversAtFall,
-              })),
-              { onConflict: 'delivery_id' }
+        if (hasRuleChange) {
+          wave1.push(Promise.resolve(admin.from('match_rules').upsert(rulesPayload, { onConflict: 'match_id' })));
+          if (m.ruleChanges?.length) {
+            wave1.push(
+              Promise.resolve(
+                admin.from('match_rule_changes').upsert(
+                  m.ruleChanges.map((rc) => ({
+                    id: rc.id,
+                    match_id: m.id,
+                    changed_by_profile_id: rc.changedByProfileId,
+                    changed_by_name: rc.changedByName,
+                    changed_at: rc.changedAt,
+                    effective_innings_number: rc.effectiveInningsNumber,
+                    effective_legal_balls: rc.effectiveLegalBalls,
+                    effective_overs_display: rc.effectiveOversDisplay,
+                    effective_from_sequence_by_innings: rc.effectiveFromSequenceByInnings,
+                    changes: rc.changes,
+                    previous_rules: rc.previousRules,
+                    new_rules: rc.newRules,
+                    reason: rc.reason ?? null,
+                  })),
+                  { onConflict: 'id' }
+                )
+              )
             );
-            if (wErr) return { ok: false, warning: `wickets: ${wErr.message}` };
           }
         }
+        const existingIdsPromise = hasUndo
+          ? Promise.resolve(admin.from('deliveries').select('id').eq('match_id', m.id))
+          : Promise.resolve({ data: null as Array<{ id: string }> | null, error: null });
 
+        const [wave1Res, existingIdsRes] = await Promise.all([
+          Promise.all(wave1),
+          existingIdsPromise,
+        ]);
+        const wave1Err = wave1Res.find((r) => r.error)?.error;
+        if (wave1Err) return wave1Err.message;
+
+        const wave2: Array<Promise<{ error: { message: string } | null }>> = [];
+        if (hasUndo && existingIdsRes.data) {
+          const keepIds = new Set(m.deliveries.map((d) => d.id));
+          const undoneIds = existingIdsRes.data.map((r) => r.id).filter((id) => !keepIds.has(id));
+          if (undoneIds.length > 0) {
+            wave2.push(Promise.resolve(admin.from('deliveries').delete().in('id', undoneIds)));
+          }
+        }
+        if (deliveriesToUpsert.length > 0) {
+          wave2.push(
+            Promise.resolve(
+              admin.from('deliveries').upsert(deliveriesToUpsert.map(mapDeliveryRow), { onConflict: 'id' })
+            )
+          );
+        }
         if (m.result) {
-          const { error: resErr } = await admin.from('match_results').upsert(
-            {
-              id: m.result.id,
-              match_id: m.id,
-              winner_team_id: m.result.winnerTeamId,
-              loser_team_id: m.result.loserTeamId,
-              result_type: m.result.resultType,
-              margin: m.result.margin,
-              result_summary: m.result.resultSummary,
-              player_of_match_team_player_id: m.result.playerOfMatchTeamPlayerId,
-            },
-            { onConflict: 'match_id' }
+          wave2.push(
+            Promise.resolve(
+              admin.from('match_results').upsert(
+                {
+                  id: m.result.id,
+                  match_id: m.id,
+                  winner_team_id: m.result.winnerTeamId,
+                  loser_team_id: m.result.loserTeamId,
+                  result_type: m.result.resultType,
+                  margin: m.result.margin,
+                  result_summary: m.result.resultSummary,
+                  player_of_match_team_player_id: m.result.playerOfMatchTeamPlayerId,
+                },
+                { onConflict: 'match_id' }
+              )
+            )
           );
-          if (resErr) return { ok: false, warning: `match_results: ${resErr.message}` };
-        } else {
-          await admin.from('match_results').delete().eq('match_id', m.id);
+        } else if (hasUndo || hasEdit) {
+          wave2.push(Promise.resolve(admin.from('match_results').delete().eq('match_id', m.id)));
+        }
+        if (hasEdit && m.corrections?.length) {
+          wave2.push(
+            Promise.resolve(
+              admin.from('delivery_corrections').upsert(
+                m.corrections.map((c) => ({
+                  id: c.id,
+                  match_id: m.id,
+                  innings_id: c.inningsId,
+                  delivery_id: c.deliveryId,
+                  sequence_number: c.sequenceNumber,
+                  original_values: c.originalValues,
+                  corrected_values: c.correctedValues,
+                  corrected_by_profile_id: c.correctedByProfileId,
+                  corrected_by_name: c.correctedByName,
+                  corrected_at: c.correctedAt,
+                  reason: c.reason ?? null,
+                })),
+                { onConflict: 'id' }
+              )
+            )
+          );
         }
 
-        if (m.ruleChanges?.length) {
-          await admin.from('match_rule_changes').upsert(
-            m.ruleChanges.map((rc) => ({
-              id: rc.id,
-              match_id: m.id,
-              changed_by_profile_id: rc.changedByProfileId,
-              changed_by_name: rc.changedByName,
-              changed_at: rc.changedAt,
-              effective_innings_number: rc.effectiveInningsNumber,
-              effective_legal_balls: rc.effectiveLegalBalls,
-              effective_overs_display: rc.effectiveOversDisplay,
-              effective_from_sequence_by_innings: rc.effectiveFromSequenceByInnings,
-              changes: rc.changes,
-              previous_rules: rc.previousRules,
-              new_rules: rc.newRules,
-              reason: rc.reason ?? null,
-            })),
-            { onConflict: 'id' }
-          );
+        if (wave2.length > 0) {
+          const wave2Res = await Promise.all(wave2);
+          const wave2Err = wave2Res.find((r) => r.error)?.error;
+          if (wave2Err) return wave2Err.message;
         }
 
-        if (m.corrections?.length) {
-          await admin.from('delivery_corrections').upsert(
-            m.corrections.map((c) => ({
-              id: c.id,
-              match_id: m.id,
-              innings_id: c.inningsId,
-              delivery_id: c.deliveryId,
-              sequence_number: c.sequenceNumber,
-              original_values: c.originalValues,
-              corrected_values: c.correctedValues,
-              corrected_by_profile_id: c.correctedByProfileId,
-              corrected_by_name: c.correctedByName,
-              corrected_at: c.correctedAt,
-              reason: c.reason ?? null,
+        const wickets = deliveriesToUpsert
+          .map((d) => d.wicket)
+          .filter((w): w is NonNullable<typeof w> => Boolean(w));
+        if (wickets.length > 0) {
+          const { error: wErr } = await admin.from('wickets').upsert(
+            wickets.map((w) => ({
+              id: w.id,
+              match_id: w.matchId,
+              innings_id: w.inningsId,
+              delivery_id: w.deliveryId,
+              dismissed_team_player_id: w.dismissedTeamPlayerId,
+              bowler_team_player_id: w.bowlerTeamPlayerId,
+              fielder_team_player_id: w.fielderTeamPlayerId,
+              new_batter_team_player_id: w.newBatterTeamPlayerId,
+              dismissal_type: w.dismissalType,
+              counts_as_team_wicket: w.countsAsTeamWicket,
+              counts_for_bowler: w.countsForBowler,
+              crossed_before_dismissal: w.crossedBeforeDismissal,
+              wicket_number: w.wicketNumber,
+              team_score_at_fall: w.teamScoreAtFall,
+              overs_at_fall: w.oversAtFall,
             })),
-            { onConflict: 'id' }
+            { onConflict: 'delivery_id' }
+          );
+          if (wErr) return `wickets: ${wErr.message}`;
+        }
+
+        return null;
+      }
+
+      // Full setup/new-match upsert path (parallelized waves respecting PostgreSQL FKs)
+      const { error: mErr } = await admin.from('matches').upsert(
+        {
+          id: m.id,
+          match_name: m.matchName,
+          format: m.format,
+          overs_per_innings: m.oversPerInnings,
+          players_per_team: m.playersPerTeam,
+          total_innings: m.totalInnings,
+          status: m.status,
+          toss_winner_team_id: null,
+          toss_decision: m.tossDecision,
+          current_innings_number: m.currentInningsNumber,
+          started_at: m.startedAt,
+          completed_at: m.completedAt,
+          super_over_config: m.superOverConfig ?? null,
+          assigned_scorers: m.assignedScorers ?? [],
+          authoritative_device_id: m.authoritativeDeviceId ?? params.deviceId,
+          last_synced_at: params.serverTimestamp,
+        },
+        { onConflict: 'id' }
+      );
+      if (mErr) return `matches: ${mErr.message}`;
+
+      const setupWave1: Array<Promise<{ error: { message: string } | null }>> = [
+        Promise.resolve(admin.from('match_rules').upsert(rulesPayload, { onConflict: 'match_id' })),
+      ];
+      if (m.teams.length > 0) {
+        setupWave1.push(
+          Promise.resolve(
+            admin.from('teams').upsert(
+              m.teams.map((t) => ({
+                id: t.id,
+                match_id: m.id,
+                side: t.side,
+                name: t.name,
+                short_name: t.shortName,
+              })),
+              { onConflict: 'id' }
+            )
+          )
+        );
+      }
+      if (m.attendance.length > 0) {
+        setupWave1.push(
+          Promise.resolve(
+            admin.from('match_attendance').upsert(
+              m.attendance.map((a) => ({
+                id: a.id,
+                match_id: m.id,
+                player_id: a.playerId,
+                guest_player_id: a.guestPlayerId,
+                is_available: a.isAvailable,
+                checked_in_at: a.checkedInAt,
+              })),
+              { onConflict: 'id' }
+            )
+          )
+        );
+      }
+      if (m.ruleChanges?.length) {
+        setupWave1.push(
+          Promise.resolve(
+            admin.from('match_rule_changes').upsert(
+              m.ruleChanges.map((rc) => ({
+                id: rc.id,
+                match_id: m.id,
+                changed_by_profile_id: rc.changedByProfileId,
+                changed_by_name: rc.changedByName,
+                changed_at: rc.changedAt,
+                effective_innings_number: rc.effectiveInningsNumber,
+                effective_legal_balls: rc.effectiveLegalBalls,
+                effective_overs_display: rc.effectiveOversDisplay,
+                effective_from_sequence_by_innings: rc.effectiveFromSequenceByInnings,
+                changes: rc.changes,
+                previous_rules: rc.previousRules,
+                new_rules: rc.newRules,
+                reason: rc.reason ?? null,
+              })),
+              { onConflict: 'id' }
+            )
+          )
+        );
+      }
+      const existingIdsProm = existsOnServer
+        ? Promise.resolve(admin.from('deliveries').select('id').eq('match_id', m.id))
+        : Promise.resolve({ data: null as Array<{ id: string }> | null, error: null });
+
+      const [sw1Res, exDelivRes] = await Promise.all([Promise.all(setupWave1), existingIdsProm]);
+      const sw1Err = sw1Res.find((r) => r.error)?.error;
+      if (sw1Err) return sw1Err.message;
+
+      // team_players depends on teams/attendance; delete undone deliveries before updating/removing parents
+      const setupWave2: Array<Promise<{ error: { message: string } | null }>> = [];
+      if (m.teamPlayers.length > 0) {
+        setupWave2.push(
+          Promise.resolve(
+            admin.from('team_players').upsert(
+              m.teamPlayers.map((tp) => ({
+                id: tp.id,
+                match_id: m.id,
+                team_id: tp.teamId,
+                attendance_id: tp.attendanceId,
+                player_id: tp.playerId,
+                guest_player_id: tp.guestPlayerId,
+                display_name: tp.displayName,
+                is_captain: tp.isCaptain,
+                batting_order: tp.battingOrder,
+              })),
+              { onConflict: 'id' }
+            )
+          )
+        );
+      }
+      if (exDelivRes.data) {
+        const keepIds = new Set(m.deliveries.map((d) => d.id));
+        const undoneIds = exDelivRes.data.map((row) => row.id).filter((id) => !keepIds.has(id));
+        if (undoneIds.length > 0) {
+          setupWave2.push(Promise.resolve(admin.from('deliveries').delete().in('id', undoneIds)));
+        }
+      }
+      if (setupWave2.length > 0) {
+        const sw2Res = await Promise.all(setupWave2);
+        const sw2Err = sw2Res.find((r) => r.error)?.error;
+        if (sw2Err) return sw2Err.message;
+      }
+
+      // innings, captains, toss, and results depend on team_players/teams
+      const setupWave3: Array<Promise<{ error: { message: string } | null }>> = [];
+      if (m.innings.length > 0) {
+        setupWave3.push(
+          Promise.resolve(admin.from('innings').upsert(m.innings.map(mapInningsRow), { onConflict: 'id' }))
+        );
+      }
+      for (const t of m.teams) {
+        if (t.captainTeamPlayerId) {
+          setupWave3.push(
+            Promise.resolve(
+              admin.from('teams').update({ captain_team_player_id: t.captainTeamPlayerId }).eq('id', t.id)
+            )
           );
         }
       }
+      if (m.tossWinnerTeamId) {
+        setupWave3.push(
+          Promise.resolve(
+            admin.from('matches').update({ toss_winner_team_id: m.tossWinnerTeamId }).eq('id', m.id)
+          )
+        );
+      }
+      if (m.result) {
+        setupWave3.push(
+          Promise.resolve(
+            admin.from('match_results').upsert(
+              {
+                id: m.result.id,
+                match_id: m.id,
+                winner_team_id: m.result.winnerTeamId,
+                loser_team_id: m.result.loserTeamId,
+                result_type: m.result.resultType,
+                margin: m.result.margin,
+                result_summary: m.result.resultSummary,
+                player_of_match_team_player_id: m.result.playerOfMatchTeamPlayerId,
+              },
+              { onConflict: 'match_id' }
+            )
+          )
+        );
+      } else {
+        setupWave3.push(Promise.resolve(admin.from('match_results').delete().eq('match_id', m.id)));
+      }
+      if (setupWave3.length > 0) {
+        const sw3Res = await Promise.all(setupWave3);
+        const sw3Err = sw3Res.find((r) => r.error)?.error;
+        if (sw3Err) return sw3Err.message;
+      }
+
+      // deliveries & corrections depend on innings
+      const setupWave4: Array<Promise<{ error: { message: string } | null }>> = [];
+      if (deliveriesToUpsert.length > 0) {
+        setupWave4.push(
+          Promise.resolve(
+            admin.from('deliveries').upsert(deliveriesToUpsert.map(mapDeliveryRow), { onConflict: 'id' })
+          )
+        );
+      }
+      if (m.corrections?.length) {
+        setupWave4.push(
+          Promise.resolve(
+            admin.from('delivery_corrections').upsert(
+              m.corrections.map((c) => ({
+                id: c.id,
+                match_id: m.id,
+                innings_id: c.inningsId,
+                delivery_id: c.deliveryId,
+                sequence_number: c.sequenceNumber,
+                original_values: c.originalValues,
+                corrected_values: c.correctedValues,
+                corrected_by_profile_id: c.correctedByProfileId,
+                corrected_by_name: c.correctedByName,
+                corrected_at: c.correctedAt,
+                reason: c.reason ?? null,
+              })),
+              { onConflict: 'id' }
+            )
+          )
+        );
+      }
+      if (setupWave4.length > 0) {
+        const sw4Res = await Promise.all(setupWave4);
+        const sw4Err = sw4Res.find((r) => r.error)?.error;
+        if (sw4Err) return sw4Err.message;
+      }
+
+      const wickets = deliveriesToUpsert
+        .map((d) => d.wicket)
+        .filter((w): w is NonNullable<typeof w> => Boolean(w));
+      if (wickets.length > 0) {
+        const { error: wErr } = await admin.from('wickets').upsert(
+          wickets.map((w) => ({
+            id: w.id,
+            match_id: w.matchId,
+            innings_id: w.inningsId,
+            delivery_id: w.deliveryId,
+            dismissed_team_player_id: w.dismissedTeamPlayerId,
+            bowler_team_player_id: w.bowlerTeamPlayerId,
+            fielder_team_player_id: w.fielderTeamPlayerId,
+            new_batter_team_player_id: w.newBatterTeamPlayerId,
+            dismissal_type: w.dismissalType,
+            counts_as_team_wicket: w.countsAsTeamWicket,
+            counts_for_bowler: w.countsForBowler,
+            crossed_before_dismissal: w.crossedBeforeDismissal,
+            wicket_number: w.wicketNumber,
+            team_score_at_fall: w.teamScoreAtFall,
+            overs_at_fall: w.oversAtFall,
+          })),
+          { onConflict: 'delivery_id' }
+        );
+        if (wErr) return `wickets: ${wErr.message}`;
+      }
+
+      return null;
+    };
+
+    const matchErrors = await Promise.all(
+      (params.snapshot?.matches ?? []).map((m) => upsertMatchChildData(m))
+    );
+    const firstMatchErr = matchErrors.find(Boolean);
+    if (firstMatchErr) {
+      return { ok: false, warning: firstMatchErr };
     }
 
     if (params.events.length > 0) {
-      await admin.from('sync_events_log').upsert(
+      const { error: logErr } = await admin.from('sync_events_log').upsert(
         params.events.map((ev) => ({
           event_id: ev.eventId,
           match_id: ev.matchId,
@@ -476,6 +750,9 @@ async function persistBatchToSupabase(params: {
         })),
         { onConflict: 'event_id' }
       );
+      if (logErr) {
+        return { ok: false, warning: `sync_events_log: ${logErr.message}` };
+      }
     }
 
     return { ok: true };
@@ -487,7 +764,7 @@ async function persistBatchToSupabase(params: {
   }
 }
 
-async function verifyAdminProfileId(profileId: string): Promise<boolean> {
+export async function verifyAdminProfileId(profileId: string): Promise<boolean> {
   if (!profileId) return false;
   const admin = getSupabaseAdmin();
   if (admin) {
@@ -585,30 +862,248 @@ async function verifyAdminPinForProfileId(
   };
 }
 
-export async function getGlobalSyncPolicy(): Promise<GlobalSyncPolicy> {
+const SCORER_ROW_DEFAULT = 'scorer_default';
+const SCORER_ROW_TEAM_A = 'scorer_default_a';
+const SCORER_ROW_TEAM_B = 'scorer_default_b';
+
+interface PolicyRow {
+  id: string;
+  frequency_mode: SyncFrequencyMode;
+  interval_minutes: 1 | 5 | 10;
+  scoring_mode: ScoringSyncMode;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+function mapPoliciesFromRows(rows: PolicyRow[]): {
+  syncPolicy: GlobalSyncPolicy;
+  scorerConfig: ScorerConfig;
+} {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const gRow = byId.get('global');
+  const syncPolicy: GlobalSyncPolicy = gRow
+    ? {
+        frequencyMode: gRow.frequency_mode,
+        intervalMinutes: gRow.interval_minutes ?? 5,
+        scoringMode: gRow.scoring_mode,
+        updatedBy: gRow.updated_by ?? null,
+        updatedAt: gRow.updated_at ?? new Date().toISOString(),
+      }
+    : DEFAULT_SYNC_POLICY;
+
+  const base = createDefaultScorerConfig();
+  const defRow = byId.get(SCORER_ROW_DEFAULT);
+  const aRow = byId.get(SCORER_ROW_TEAM_A);
+  const bRow = byId.get(SCORER_ROW_TEAM_B);
+
+  const scorerConfig: ScorerConfig = defRow
+    ? {
+        defaultScorerProfileId: defRow.updated_by ?? null,
+        defaultTeamAScorerProfileId: aRow?.updated_by ?? null,
+        defaultTeamBScorerProfileId: bRow?.updated_by ?? null,
+        requireConfiguredScorer: aRow ? aRow.scoring_mode === 'live_sync' : true,
+        permissions: {
+          canScoreLive: aRow ? aRow.frequency_mode !== 'manual' : true,
+          canEditDeliveries: defRow.frequency_mode !== 'manual',
+          canChangeRulesMidMatch: defRow.scoring_mode === 'live_sync',
+          canEndInnings: defRow.interval_minutes !== 10,
+        },
+        updatedBy: bRow?.updated_by ? bRow.updated_by : defRow.updated_by ?? null,
+        updatedAt: defRow.updated_at ?? base.updatedAt,
+      }
+    : base;
+
+  return { syncPolicy, scorerConfig };
+}
+
+export async function getGlobalPolicies(): Promise<{
+  syncPolicy: GlobalSyncPolicy;
+  scorerConfig: ScorerConfig;
+}> {
   const admin = getSupabaseAdmin();
   if (admin) {
     try {
       const { data, error } = await admin
         .from('sync_policy')
-        .select('frequency_mode, interval_minutes, scoring_mode, updated_by, updated_at')
-        .eq('id', 'global')
-        .maybeSingle();
+        .select('id, frequency_mode, interval_minutes, scoring_mode, updated_by, updated_at')
+        .in('id', ['global', SCORER_ROW_DEFAULT, SCORER_ROW_TEAM_A, SCORER_ROW_TEAM_B]);
       if (!error && data) {
-        return {
-          frequencyMode: data.frequency_mode as SyncFrequencyMode,
-          intervalMinutes: (data.interval_minutes as 1 | 5 | 10) ?? 5,
-          scoringMode: data.scoring_mode as ScoringSyncMode,
-          updatedBy: data.updated_by ?? null,
-          updatedAt: data.updated_at ?? new Date().toISOString(),
-        };
+        return mapPoliciesFromRows(data as PolicyRow[]);
       }
     } catch {
       // Fallback to file store
     }
   }
   const db = await ensureReadStore();
-  return db.syncPolicy ?? DEFAULT_SYNC_POLICY;
+  return {
+    syncPolicy: db.syncPolicy ?? DEFAULT_SYNC_POLICY,
+    scorerConfig: db.scorerConfig ?? createDefaultScorerConfig(),
+  };
+}
+
+export async function getGlobalSyncPolicy(): Promise<GlobalSyncPolicy> {
+  const { syncPolicy } = await getGlobalPolicies();
+  return syncPolicy;
+}
+
+export async function getScorerConfig(): Promise<ScorerConfig> {
+  const { scorerConfig } = await getGlobalPolicies();
+  return scorerConfig;
+}
+
+export async function updateScorerConfigOnServer(params: {
+  profileId: string;
+  scorerConfig: Partial<ScorerConfig>;
+}): Promise<{
+  ok: boolean;
+  status?: number;
+  error?: string;
+  scorerConfig?: ScorerConfig;
+}> {
+  const isAdmin = await verifyAdminProfileId(params.profileId);
+  if (!isAdmin) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Only administrators can configure default scorers and permissions.',
+    };
+  }
+
+  const current = await getScorerConfig();
+  const next: ScorerConfig = {
+    defaultScorerProfileId:
+      params.scorerConfig.defaultScorerProfileId !== undefined
+        ? params.scorerConfig.defaultScorerProfileId || null
+        : current.defaultScorerProfileId,
+    defaultTeamAScorerProfileId:
+      params.scorerConfig.defaultTeamAScorerProfileId !== undefined
+        ? params.scorerConfig.defaultTeamAScorerProfileId || null
+        : current.defaultTeamAScorerProfileId,
+    defaultTeamBScorerProfileId:
+      params.scorerConfig.defaultTeamBScorerProfileId !== undefined
+        ? params.scorerConfig.defaultTeamBScorerProfileId || null
+        : current.defaultTeamBScorerProfileId,
+    requireConfiguredScorer:
+      params.scorerConfig.requireConfiguredScorer ?? current.requireConfiguredScorer,
+    permissions: {
+      canScoreLive: params.scorerConfig.permissions?.canScoreLive ?? current.permissions.canScoreLive,
+      canEditDeliveries:
+        params.scorerConfig.permissions?.canEditDeliveries ?? current.permissions.canEditDeliveries,
+      canChangeRulesMidMatch:
+        params.scorerConfig.permissions?.canChangeRulesMidMatch ??
+        current.permissions.canChangeRulesMidMatch,
+      canEndInnings:
+        params.scorerConfig.permissions?.canEndInnings ?? current.permissions.canEndInnings,
+    },
+    updatedBy: params.profileId,
+    updatedAt: new Date().toISOString(),
+  };
+
+  const designatedIds = Array.from(
+    new Set(
+      [
+        next.defaultScorerProfileId,
+        next.defaultTeamAScorerProfileId,
+        next.defaultTeamBScorerProfileId,
+      ].filter((id): id is string => Boolean(id))
+    )
+  );
+
+  if (next.requireConfiguredScorer && designatedIds.length === 0) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Select at least one default Scorer or Admin account before saving.',
+    };
+  }
+
+  const task = writeChain.then(async () => {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      if (designatedIds.length > 0) {
+        const { data: profRows, error: pErr } = await admin
+          .from('profiles')
+          .select('id, full_name, role')
+          .in('id', designatedIds);
+        if (pErr) return { ok: false, status: 500, error: pErr.message };
+        const profMap = new Map((profRows ?? []).map((r) => [String(r.id), r]));
+        for (const id of designatedIds) {
+          const prof = profMap.get(id);
+          if (!prof) {
+            return {
+              ok: false,
+              status: 400,
+              error: 'Selected default scorer profile does not exist.',
+            };
+          }
+          if (!isAuthorizedScorerRole({ role: prof.role as Profile['role'] })) {
+            return {
+              ok: false,
+              status: 400,
+              error: `${prof.full_name} has role "${prof.role}" and cannot be set as default scorer. Grant them Scorer or Admin role first.`,
+            };
+          }
+        }
+      }
+
+      const { error } = await admin.from('sync_policy').upsert(
+        [
+          {
+            id: SCORER_ROW_DEFAULT,
+            frequency_mode: next.permissions.canEditDeliveries ? 'over_or_5m' : 'manual',
+            interval_minutes: next.permissions.canEndInnings ? 1 : 10,
+            scoring_mode: next.permissions.canChangeRulesMidMatch ? 'live_sync' : 'local_first',
+            updated_by: next.defaultScorerProfileId,
+            updated_at: next.updatedAt,
+          },
+          {
+            id: SCORER_ROW_TEAM_A,
+            frequency_mode: next.permissions.canScoreLive ? 'over_or_5m' : 'manual',
+            interval_minutes: 5,
+            scoring_mode: next.requireConfiguredScorer ? 'live_sync' : 'local_first',
+            updated_by: next.defaultTeamAScorerProfileId,
+            updated_at: next.updatedAt,
+          },
+          {
+            id: SCORER_ROW_TEAM_B,
+            frequency_mode: 'over_or_5m',
+            interval_minutes: 5,
+            scoring_mode: 'local_first',
+            updated_by: next.defaultTeamBScorerProfileId,
+            updated_at: next.updatedAt,
+          },
+        ],
+        { onConflict: 'id' }
+      );
+      if (error) {
+        return { ok: false, status: 500, error: error.message };
+      }
+      return { ok: true, scorerConfig: next };
+    }
+
+    const store = await ensureReadStore();
+    for (const id of designatedIds) {
+      const prof = store.profiles.find((p) => p.id === id);
+      if (!prof) {
+        return { ok: false, status: 400, error: 'Selected default scorer profile does not exist.' };
+      }
+      if (!isAuthorizedScorerRole(prof)) {
+        return {
+          ok: false,
+          status: 400,
+          error: `${prof.fullName} has role "${prof.role}" and cannot be set as default scorer.`,
+        };
+      }
+    }
+
+    store.scorerConfig = next;
+    store.lastUpdatedAt = next.updatedAt;
+    await writeStore(store);
+    return { ok: true, scorerConfig: next };
+  });
+
+  writeChain = task.catch(() => undefined);
+  return task;
 }
 
 export async function updateGlobalSyncPolicy(params: {
@@ -969,7 +1464,7 @@ export async function getServerProfilesSnapshot(): Promise<Profile[]> {
 }
 
 export async function getServerStoreSummary() {
-  const syncPolicy = await getGlobalSyncPolicy();
+  const { syncPolicy, scorerConfig } = await getGlobalPolicies();
   const admin = getSupabaseAdmin();
   if (admin) {
     return {
@@ -981,6 +1476,7 @@ export async function getServerStoreSummary() {
       lastUpdatedAt: syncPolicy.updatedAt,
       matches: [],
       syncPolicy,
+      scorerConfig,
     };
   }
   const db = await ensureReadStore();
@@ -993,21 +1489,45 @@ export async function getServerStoreSummary() {
     lastUpdatedAt: db.lastUpdatedAt,
     matches: db.matches,
     syncPolicy,
+    scorerConfig,
   };
 }
 
+function getRequiredScoringActions(events: SyncEvent[]): ScoringActionKind[] {
+  const actions = new Set<ScoringActionKind>();
+  for (const ev of events) {
+    if (ev.eventType === 'delivery_edited') actions.add('edit_delivery');
+    else if (ev.eventType === 'rule_changed') actions.add('change_rules');
+    else if (ev.eventType === 'innings_updated') actions.add('end_innings');
+    else if (
+      ev.eventType === 'delivery_recorded' ||
+      ev.eventType === 'delivery_undone' ||
+      ev.eventType === 'match_upserted'
+    ) {
+      actions.add('live');
+    }
+  }
+  if (actions.size === 0) actions.add('live');
+  return Array.from(actions);
+}
+
 export async function processSyncBatch(params: {
+  actorProfileId: string;
   deviceId: string;
   scoringMode: ScoringSyncMode;
   events: SyncEvent[];
   snapshot?: Partial<AppDatabaseState>;
 }): Promise<{
+  ok?: boolean;
+  status?: number;
+  error?: string;
   ackedEventIds: string[];
   duplicateEventIds: string[];
   conflicts: Array<{ matchId: string; message: string }>;
   serverTimestamp: string;
   supabaseSynced: boolean;
   syncPolicy: GlobalSyncPolicy;
+  scorerConfig?: ScorerConfig;
 }> {
   const task = writeChain.then(async () => {
     const admin = getSupabaseAdmin();
@@ -1016,31 +1536,151 @@ export async function processSyncBatch(params: {
     const conflicts: Array<{ matchId: string; message: string }> = [];
     const serverTimestamp = new Date().toISOString();
 
+    const affectedMatchIds = Array.from(
+      new Set(
+        [
+          ...(params.snapshot?.matches ?? []).map((m) => m.id),
+          ...params.events.map((e) => e.matchId).filter((id): id is string => Boolean(id)),
+        ].filter(Boolean)
+      )
+    );
+
     if (admin) {
       const eventIds = params.events.map((e) => e.eventId);
-      const processedSet = new Set<string>();
-      if (eventIds.length > 0) {
-        const { data: existingEvts } = await admin
-          .from('sync_events_log')
-          .select('event_id')
-          .in('event_id', eventIds);
-        for (const row of existingEvts ?? []) {
-          processedSet.add(String(row.event_id));
+
+      // Single parallel read wave: deduplication + match ownership/scorers + actor auth + global policies
+      const [existingEvtsRes, existingMatchesRes, actorProfRes, actorPlayerRes, policies] =
+        await Promise.all([
+          eventIds.length > 0
+            ? admin.from('sync_events_log').select('event_id').in('event_id', eventIds)
+            : Promise.resolve({ data: [] as Array<{ event_id: string }> }),
+          affectedMatchIds.length > 0
+            ? admin
+                .from('matches')
+                .select('id, status, authoritative_device_id, assigned_scorers')
+                .in('id', affectedMatchIds)
+            : Promise.resolve({
+                data: [] as Array<{
+                  id: string;
+                  status: string;
+                  authoritative_device_id: string | null;
+                  assigned_scorers: MatchAssignedScorer[] | null;
+                }>,
+              }),
+          params.actorProfileId
+            ? admin
+                .from('profiles')
+                .select('id, role')
+                .eq('id', params.actorProfileId)
+                .maybeSingle()
+            : Promise.resolve({ data: null }),
+          params.actorProfileId
+            ? admin
+                .from('players')
+                .select('id, profile_id')
+                .eq('profile_id', params.actorProfileId)
+                .maybeSingle()
+            : Promise.resolve({ data: null }),
+          getGlobalPolicies(),
+        ]);
+
+      const actorProfile = actorProfRes.data
+        ? ({ id: actorProfRes.data.id, role: actorProfRes.data.role } as Pick<
+            Profile,
+            'id' | 'role'
+          >)
+        : null;
+      const actorPlayer = actorPlayerRes.data
+        ? ({ id: actorPlayerRes.data.id, profileId: actorPlayerRes.data.profile_id } as Pick<
+            RegisteredPlayer,
+            'id' | 'profileId'
+          >)
+        : null;
+
+      if (!actorProfile) {
+        return {
+          ok: false,
+          status: 401,
+          error: 'Sign in required before syncing match events.',
+          ackedEventIds: [],
+          duplicateEventIds: [],
+          conflicts: [],
+          serverTimestamp,
+          supabaseSynced: false,
+          syncPolicy: policies.syncPolicy,
+          scorerConfig: policies.scorerConfig,
+        };
+      }
+
+      const existingMap = new Map(
+        (existingMatchesRes.data ?? []).map((row) => [String(row.id), row])
+      );
+      const isAdminActor = actorProfile.role === 'admin';
+
+      // Reject unauthorized scoring/editing/rule-change/end-innings attempts on backend
+      if (affectedMatchIds.length > 0 && !isAdminActor) {
+        const eventsByMatch = new Map<string, SyncEvent[]>();
+        for (const ev of params.events) {
+          if (!ev.matchId) continue;
+          const arr = eventsByMatch.get(ev.matchId);
+          if (arr) arr.push(ev);
+          else eventsByMatch.set(ev.matchId, [ev]);
+        }
+
+        for (const matchId of affectedMatchIds) {
+          const existing = existingMap.get(matchId);
+          if (!existing) {
+            return {
+              ok: false,
+              status: 403,
+              error: 'Only administrators can create new matches.',
+              ackedEventIds: [],
+              duplicateEventIds: [],
+              conflicts: [],
+              serverTimestamp,
+              supabaseSynced: false,
+              syncPolicy: policies.syncPolicy,
+              scorerConfig: policies.scorerConfig,
+            };
+          }
+          const requiredActions = getRequiredScoringActions(eventsByMatch.get(matchId) ?? []);
+          const authorizedForAll = requiredActions.every((action) =>
+            canPerformScoringAction({
+              match: {
+                assignedScorers: Array.isArray(existing.assigned_scorers)
+                  ? existing.assigned_scorers
+                  : [],
+              },
+              profile: actorProfile,
+              player: actorPlayer,
+              scorerConfig: policies.scorerConfig,
+              action,
+            })
+          );
+          if (!authorizedForAll) {
+            return {
+              ok: false,
+              status: 403,
+              error: 'You are not authorized to score or perform this action on the match.',
+              ackedEventIds: [],
+              duplicateEventIds: [],
+              conflicts: [],
+              serverTimestamp,
+              supabaseSynced: false,
+              syncPolicy: policies.syncPolicy,
+              scorerConfig: policies.scorerConfig,
+            };
+          }
         }
       }
+
+      const processedSet = new Set<string>(
+        (existingEvtsRes.data ?? []).map((row) => String(row.event_id))
+      );
 
       const conflictMatchIds = new Set<string>();
       const filteredMatches: MatchRecord[] = [];
       if (params.snapshot?.matches?.length) {
-        const incomingIds = params.snapshot.matches.map((m) => m.id);
-        const { data: existingMatches } = await admin
-          .from('matches')
-          .select('id, status, authoritative_device_id')
-          .in('id', incomingIds);
-        const existingMap = new Map(
-          (existingMatches ?? []).map((row) => [String(row.id), row])
-        );
-
         for (const incomingMatch of params.snapshot.matches) {
           const existing = existingMap.get(incomingMatch.id);
           if (
@@ -1056,7 +1696,16 @@ export async function processSyncBatch(params: {
             });
             continue;
           }
-          filteredMatches.push(incomingMatch);
+          filteredMatches.push(
+            existing && !isAdminActor
+              ? {
+                  ...incomingMatch,
+                  assignedScorers: Array.isArray(existing.assigned_scorers)
+                    ? existing.assigned_scorers
+                    : incomingMatch.assignedScorers,
+                }
+              : incomingMatch
+          );
         }
       }
 
@@ -1081,43 +1730,116 @@ export async function processSyncBatch(params: {
           matches: filteredMatches,
         },
         serverTimestamp,
+        existingMatchIds: new Set(existingMap.keys()),
+        canWriteSetup: isAdminActor,
       });
 
       if (!sbRes.ok) {
         throw new Error(sbRes.warning ?? 'Failed to persist sync batch to Supabase.');
       }
 
-      const syncPolicy = await getGlobalSyncPolicy();
       return {
+        ok: true,
         ackedEventIds,
         duplicateEventIds,
         conflicts,
         serverTimestamp,
         supabaseSynced: true,
-        syncPolicy,
+        syncPolicy: policies.syncPolicy,
+        scorerConfig: policies.scorerConfig,
       };
     }
 
-    const store = await ensureReadStore();
+    const [store, policies] = await Promise.all([ensureReadStore(), getGlobalPolicies()]);
+    const actorProfile = store.profiles.find((p) => p.id === params.actorProfileId) ?? null;
+    if (!actorProfile) {
+      return {
+        ok: false,
+        status: 401,
+        error: 'Sign in required before syncing match events.',
+        ackedEventIds: [],
+        duplicateEventIds: [],
+        conflicts: [],
+        serverTimestamp,
+        supabaseSynced: false,
+        syncPolicy: policies.syncPolicy,
+        scorerConfig: policies.scorerConfig,
+      };
+    }
+
+    const actorPlayer = store.players.find((pl) => pl.profileId === actorProfile.id) ?? null;
+    const matchMap = new Map(store.matches.map((m) => [m.id, m]));
+    const isAdminActor = actorProfile.role === 'admin';
+
+    if (affectedMatchIds.length > 0 && !isAdminActor) {
+      const eventsByMatch = new Map<string, SyncEvent[]>();
+      for (const ev of params.events) {
+        if (!ev.matchId) continue;
+        const arr = eventsByMatch.get(ev.matchId);
+        if (arr) arr.push(ev);
+        else eventsByMatch.set(ev.matchId, [ev]);
+      }
+
+      for (const matchId of affectedMatchIds) {
+        const existing = matchMap.get(matchId);
+        if (!existing) {
+          return {
+            ok: false,
+            status: 403,
+            error: 'Only administrators can create new matches.',
+            ackedEventIds: [],
+            duplicateEventIds: [],
+            conflicts: [],
+            serverTimestamp,
+            supabaseSynced: false,
+            syncPolicy: policies.syncPolicy,
+            scorerConfig: policies.scorerConfig,
+          };
+        }
+        const requiredActions = getRequiredScoringActions(eventsByMatch.get(matchId) ?? []);
+        const authorizedForAll = requiredActions.every((action) =>
+          canPerformScoringAction({
+            match: existing,
+            profile: actorProfile,
+            player: actorPlayer,
+            scorerConfig: policies.scorerConfig,
+            action,
+          })
+        );
+        if (!authorizedForAll) {
+          return {
+            ok: false,
+            status: 403,
+            error: 'You are not authorized to score or perform this action on the match.',
+            ackedEventIds: [],
+            duplicateEventIds: [],
+            conflicts: [],
+            serverTimestamp,
+            supabaseSynced: false,
+            syncPolicy: policies.syncPolicy,
+            scorerConfig: policies.scorerConfig,
+          };
+        }
+      }
+    }
+
     const processedSet = new Set(store.processedEventIds);
 
-    if (params.snapshot?.profiles) {
+    if (params.snapshot?.profiles && isAdminActor) {
       const map = new Map(store.profiles.map((p) => [p.id, p]));
       for (const p of params.snapshot.profiles) map.set(p.id, p);
       store.profiles = Array.from(map.values());
     }
-    if (params.snapshot?.players) {
+    if (params.snapshot?.players && isAdminActor) {
       const map = new Map(store.players.map((p) => [p.id, p]));
       for (const p of params.snapshot.players) map.set(p.id, p);
       store.players = Array.from(map.values());
     }
-    if (params.snapshot?.guestPlayers) {
+    if (params.snapshot?.guestPlayers && isAdminActor) {
       const map = new Map(store.guestPlayers.map((g) => [g.id, g]));
       for (const g of params.snapshot.guestPlayers) map.set(g.id, g);
       store.guestPlayers = Array.from(map.values());
     }
-
-    const matchMap = new Map(store.matches.map((m) => [m.id, m]));
 
     if (params.snapshot?.matches) {
       for (const incomingMatch of params.snapshot.matches) {
@@ -1136,6 +1858,7 @@ export async function processSyncBatch(params: {
         }
         matchMap.set(incomingMatch.id, {
           ...incomingMatch,
+          assignedScorers: existing && !isAdminActor ? existing.assignedScorers : incomingMatch.assignedScorers,
           authoritativeDeviceId: incomingMatch.authoritativeDeviceId ?? params.deviceId,
           lastSyncedAt: serverTimestamp,
         });
@@ -1163,15 +1886,15 @@ export async function processSyncBatch(params: {
 
     await writeStore(store);
 
-    const syncPolicy = await getGlobalSyncPolicy();
-
     return {
+      ok: true,
       ackedEventIds,
       duplicateEventIds,
       conflicts,
       serverTimestamp,
       supabaseSynced: false,
-      syncPolicy,
+      syncPolicy: policies.syncPolicy,
+      scorerConfig: policies.scorerConfig,
     };
   });
 
@@ -2341,16 +3064,19 @@ export async function getLiveStateSnapshotOnServer(verifiedProfileId: string): P
   guestPlayers: GuestPlayer[];
   matches: MatchRecord[];
   pinResetRequests: PinResetRequest[];
+  syncPolicy: GlobalSyncPolicy;
+  scorerConfig: ScorerConfig;
 }> {
   const admin = getSupabaseAdmin();
   if (admin) {
-    const [loaded, reqRes] = await Promise.all([
-      fetchSupabaseState(admin),
+    const [loaded, reqRes, policies] = await Promise.all([
+      fetchSupabaseState(admin, { skipAuthUser: true }),
       admin
         .from('pin_reset_requests')
         .select('*')
         .eq('status', 'pending')
         .order('requested_at', { ascending: false }),
+      getGlobalPolicies(),
     ]);
     const profiles = loaded.profiles ?? [];
     const activeProfile = profiles.find((p) => p.id === verifiedProfileId) ?? null;
@@ -2374,10 +3100,12 @@ export async function getLiveStateSnapshotOnServer(verifiedProfileId: string): P
       guestPlayers: loaded.guestPlayers ?? [],
       matches: loaded.matches ?? [],
       pinResetRequests,
+      syncPolicy: policies.syncPolicy,
+      scorerConfig: policies.scorerConfig,
     };
   }
 
-  const store = await ensureReadStore();
+  const [store, policies] = await Promise.all([ensureReadStore(), getGlobalPolicies()]);
   const activeProfile = store.profiles.find((p) => p.id === verifiedProfileId) ?? null;
   return {
     ok: true,
@@ -2387,6 +3115,8 @@ export async function getLiveStateSnapshotOnServer(verifiedProfileId: string): P
     guestPlayers: store.guestPlayers,
     matches: store.matches,
     pinResetRequests: [],
+    syncPolicy: policies.syncPolicy,
+    scorerConfig: policies.scorerConfig,
   };
 }
 
@@ -2403,25 +3133,9 @@ export async function saveMatchStateOnServer(params: {
   guest?: GuestPlayer | null;
   guests?: GuestPlayer[];
 }> {
-  const admin = getSupabaseAdmin();
-  const isAdmin = await verifyAdminProfileId(params.actorProfileId);
-
-  if (!isAdmin) {
-    // Non-admin may only save live scoring / completed updates if assigned as scorer
-    const allowedByMatch = (params.match.assignedScorers ?? []).some(
-      (s) => s.profileId === params.actorProfileId
-    );
-    if (!allowedByMatch || params.match.status !== 'live') {
-      return {
-        ok: false,
-        status: 403,
-        error: 'Only administrators can create or configure matches.',
-      };
-    }
-  }
-
   const task = writeChain.then(async () => {
-    const m = params.match;
+    const admin = getSupabaseAdmin();
+    let m = params.match;
     const incomingGuests: GuestPlayer[] = [];
     const seenGuestIds = new Set<string>();
     for (const g of [...(params.newGuests ?? []), ...(params.newGuest ? [params.newGuest] : [])]) {
@@ -2433,49 +3147,162 @@ export async function saveMatchStateOnServer(params: {
     const savedGuests: GuestPlayer[] = [];
 
     if (admin) {
-      if (incomingGuests.length > 0) {
-        const { data: allPl } = await admin
+      const [existingMatchRes, actorProfRes, actorPlayerRes, policies] = await Promise.all([
+        admin
+          .from('matches')
+          .select('id, status, assigned_scorers')
+          .eq('id', m.id)
+          .maybeSingle(),
+        admin.from('profiles').select('id, role').eq('id', params.actorProfileId).maybeSingle(),
+        admin
           .from('players')
-          .select('id, full_name, player_uid, phone');
+          .select('id, profile_id')
+          .eq('profile_id', params.actorProfileId)
+          .maybeSingle(),
+        getGlobalPolicies(),
+      ]);
 
-        for (const g of incomingGuests) {
-          const cleanPhone = g.phone ? normalizePhone(g.phone) : null;
-          if (cleanPhone) {
-            const regConflict = (allPl ?? []).find(
-              (r) => r.phone && normalizePhone(String(r.phone)) === cleanPhone
-            );
-            if (regConflict) {
-              return {
-                ok: false,
-                status: 409,
-                error: `${regConflict.full_name} (${regConflict.player_uid}) is already registered with this mobile number. Select them from Registered Players.`,
-              };
+      const actorProfile = actorProfRes.data
+        ? ({ id: actorProfRes.data.id, role: actorProfRes.data.role } as Pick<
+            Profile,
+            'id' | 'role'
+          >)
+        : null;
+      if (!actorProfile) {
+        return { ok: false, status: 401, error: 'Sign in required.' };
+      }
+      const actorPlayer = actorPlayerRes.data
+        ? ({ id: actorPlayerRes.data.id, profileId: actorPlayerRes.data.profile_id } as Pick<
+            RegisteredPlayer,
+            'id' | 'profileId'
+          >)
+        : null;
+      const isAdmin = actorProfile.role === 'admin';
+      const existingMatch = existingMatchRes.data;
+      const isCreationOrSetupTransition =
+        !existingMatch ||
+        (existingMatch.status !== 'live' && existingMatch.status !== 'completed') ||
+        (m.status !== 'live' && m.status !== 'completed');
+
+      if (isCreationOrSetupTransition) {
+        if (!isAdmin) {
+          return {
+            ok: false,
+            status: 403,
+            error: 'Only administrators can create or configure matches.',
+          };
+        }
+        const [allProfilesRes, allPlayersRes] = await Promise.all([
+          admin.from('profiles').select('id, full_name, role, username, phone, email, avatar_url, auth_user_id, created_at'),
+          admin.from('players').select('id, player_uid, profile_id, full_name, phone, is_archived'),
+        ]);
+        const profilesList: Profile[] = (allProfilesRes.data ?? []).map((p) => ({
+          id: p.id,
+          authUserId: p.auth_user_id ?? null,
+          username: p.username ?? null,
+          phone: p.phone ?? '',
+          fullName: p.full_name,
+          email: p.email ?? null,
+          avatarUrl: p.avatar_url ?? null,
+          role: p.role,
+          createdAt: p.created_at ?? '',
+        }));
+        const playersList = (allPlayersRes.data ?? []).map((p) => ({
+          id: p.id,
+          playerUid: p.player_uid,
+          profileId: p.profile_id,
+          fullName: p.full_name,
+          phone: p.phone,
+          isArchived: Boolean(p.is_archived),
+        })) as RegisteredPlayer[];
+
+        const resolvedScorers = resolveConfiguredDefaultScorers({
+          scorerConfig: policies.scorerConfig,
+          profiles: profilesList,
+          players: playersList,
+        });
+        if (!resolvedScorers.ok && (m.status === 'live' || policies.scorerConfig.requireConfiguredScorer)) {
+          return {
+            ok: false,
+            status: 400,
+            error: resolvedScorers.error ?? 'No valid default scorer is configured.',
+          };
+        }
+        m = {
+          ...m,
+          assignedScorers: resolvedScorers.ok ? resolvedScorers.assignedScorers : [],
+        };
+
+        if (incomingGuests.length > 0) {
+          for (const g of incomingGuests) {
+            const cleanPhone = g.phone ? normalizePhone(g.phone) : null;
+            if (cleanPhone) {
+              const regConflict = playersList.find(
+                (r) => !r.isArchived && r.phone && normalizePhone(String(r.phone)) === cleanPhone
+              );
+              if (regConflict) {
+                return {
+                  ok: false,
+                  status: 409,
+                  error: `${regConflict.fullName} (${regConflict.playerUid}) is already registered with this mobile number. Select them from Registered Players.`,
+                };
+              }
             }
           }
-          const { data: gData, error: gErr } = await admin
-            .from('guest_players')
-            .upsert(
-              {
-                id: g.id,
-                full_name: g.fullName,
-                phone: cleanPhone,
-                email: g.email,
-                created_for_match_id: g.createdForMatchId,
-                linked_player_id: g.linkedPlayerId,
-                linked_at: g.linkedAt,
-              },
-              { onConflict: 'id' }
+          const guestResList = await Promise.all(
+            incomingGuests.map((g) =>
+              admin
+                .from('guest_players')
+                .upsert(
+                  {
+                    id: g.id,
+                    full_name: g.fullName,
+                    phone: g.phone ? normalizePhone(g.phone) : null,
+                    email: g.email,
+                    created_for_match_id: g.createdForMatchId,
+                    linked_player_id: g.linkedPlayerId,
+                    linked_at: g.linkedAt,
+                  },
+                  { onConflict: 'id' }
+                )
+                .select()
+                .single()
             )
-            .select()
-            .single();
-          if (gErr) {
-            return { ok: false, status: 500, error: gErr.message };
-          }
-          savedGuests.push(
-            gData?.guest_uid
-              ? { ...g, guestUid: gData.guest_uid, phone: cleanPhone }
-              : { ...g, phone: cleanPhone }
           );
+          for (let idx = 0; idx < incomingGuests.length; idx++) {
+            const resItem = guestResList[idx];
+            const orig = incomingGuests[idx];
+            if (resItem.error) {
+              return { ok: false, status: 500, error: resItem.error.message };
+            }
+            const cleanPhone = orig.phone ? normalizePhone(orig.phone) : null;
+            savedGuests.push(
+              resItem.data?.guest_uid
+                ? { ...orig, guestUid: resItem.data.guest_uid, phone: cleanPhone }
+                : { ...orig, phone: cleanPhone }
+            );
+          }
+        }
+      } else {
+        const existingScorers = Array.isArray(existingMatch.assigned_scorers)
+          ? (existingMatch.assigned_scorers as MatchAssignedScorer[])
+          : [];
+        const allowedLive = canPerformScoringAction({
+          match: { assignedScorers: existingScorers },
+          profile: actorProfile,
+          player: actorPlayer,
+          scorerConfig: policies.scorerConfig,
+          action: 'live',
+        });
+        if (!allowedLive) {
+          return {
+            ok: false,
+            status: 403,
+            error: 'You are not authorized to score or update this match.',
+          };
+        }
+        if (!isAdmin) {
+          m = { ...m, assignedScorers: existingScorers };
         }
       }
 
@@ -2505,85 +3332,91 @@ export async function saveMatchStateOnServer(params: {
         return { ok: false, status: 500, error: mErr.message };
       }
 
-      const { error: rErr } = await admin.from('match_rules').upsert(
-        {
-          id: m.rules.id,
-          match_id: m.id,
-          no_ball_penalty_runs: m.rules.noBallPenaltyRuns,
-          no_ball_batter_can_score_off_bat: m.rules.noBallBatterCanScoreOffBat,
-          no_ball_additional_running_allowed: m.rules.noBallAdditionalRunningAllowed,
-          no_ball_batter_runs_count_in_stats: m.rules.noBallBatterRunsCountInStats,
-          no_ball_free_hit_awarded: m.rules.noBallFreeHitAwarded,
-          no_ball_counts_as_legal: m.rules.noBallCountsAsLegal,
-          wide_rule_mode: m.rules.wideRuleMode,
-          wide_custom_penalty_runs: m.rules.wideCustomPenaltyRuns,
-          wide_consecutive_sequence: m.rules.wideConsecutiveSequence,
-          wide_sequence_overflow: m.rules.wideSequenceOverflow,
-          wide_batters_can_run_additional: m.rules.wideBattersCanRunAdditional,
-          wide_additional_runs_added_to_team: m.rules.wideAdditionalRunsAddedToTeam,
-          wide_additional_runs_count_as_batter_runs: m.rules.wideAdditionalRunsCountAsBatterRuns,
-          wide_counts_as_legal: m.rules.wideCountsAsLegal,
-          byes_enabled: m.rules.byesEnabled,
-          leg_byes_enabled: m.rules.legByesEnabled,
-          run_out_rule: m.rules.runOutRule,
-          retired_hurt_allowed: m.rules.retiredHurtAllowed,
-          retired_out_allowed: m.rules.retiredOutAllowed,
-          max_wickets: m.rules.maxWickets,
-          max_overs: m.rules.maxOvers,
-          max_overs_per_bowler: m.rules.maxOversPerBowler,
-          powerplay_overs: m.rules.powerplayOvers ?? null,
-          free_hit_carries_over_on_extras: m.rules.freeHitCarriesOverOnExtras,
-          overthrow_runs_allowed: m.rules.overthrowRunsAllowed,
-          penalty_runs_allowed: m.rules.penaltyRunsAllowed,
-          last_man_batting: m.rules.lastManBatting,
-          one_tip_one_hand_catch: m.rules.oneTipOneHandCatch,
-          custom_rules: m.rules.customRules,
-          rules_confirmed: m.rules.rulesConfirmed,
-        },
-        { onConflict: 'match_id' }
-      );
-      if (rErr) {
-        return { ok: false, status: 500, error: rErr.message };
-      }
-
+      const wave1: Array<Promise<{ error: { message: string } | null }>> = [
+        Promise.resolve(
+          admin.from('match_rules').upsert(
+            {
+              id: m.rules.id,
+              match_id: m.id,
+              no_ball_penalty_runs: m.rules.noBallPenaltyRuns,
+              no_ball_batter_can_score_off_bat: m.rules.noBallBatterCanScoreOffBat,
+              no_ball_additional_running_allowed: m.rules.noBallAdditionalRunningAllowed,
+              no_ball_batter_runs_count_in_stats: m.rules.noBallBatterRunsCountInStats,
+              no_ball_free_hit_awarded: m.rules.noBallFreeHitAwarded,
+              no_ball_counts_as_legal: m.rules.noBallCountsAsLegal,
+              wide_rule_mode: m.rules.wideRuleMode,
+              wide_custom_penalty_runs: m.rules.wideCustomPenaltyRuns,
+              wide_consecutive_sequence: m.rules.wideConsecutiveSequence,
+              wide_sequence_overflow: m.rules.wideSequenceOverflow,
+              wide_batters_can_run_additional: m.rules.wideBattersCanRunAdditional,
+              wide_additional_runs_added_to_team: m.rules.wideAdditionalRunsAddedToTeam,
+              wide_additional_runs_count_as_batter_runs: m.rules.wideAdditionalRunsCountAsBatterRuns,
+              wide_counts_as_legal: m.rules.wideCountsAsLegal,
+              byes_enabled: m.rules.byesEnabled,
+              leg_byes_enabled: m.rules.legByesEnabled,
+              run_out_rule: m.rules.runOutRule,
+              retired_hurt_allowed: m.rules.retiredHurtAllowed,
+              retired_out_allowed: m.rules.retiredOutAllowed,
+              max_wickets: m.rules.maxWickets,
+              max_overs: m.rules.maxOvers,
+              max_overs_per_bowler: m.rules.maxOversPerBowler,
+              powerplay_overs: m.rules.powerplayOvers ?? null,
+              free_hit_carries_over_on_extras: m.rules.freeHitCarriesOverOnExtras,
+              overthrow_runs_allowed: m.rules.overthrowRunsAllowed,
+              penalty_runs_allowed: m.rules.penaltyRunsAllowed,
+              last_man_batting: m.rules.lastManBatting,
+              one_tip_one_hand_catch: m.rules.oneTipOneHandCatch,
+              custom_rules: m.rules.customRules,
+              rules_confirmed: m.rules.rulesConfirmed,
+            },
+            { onConflict: 'match_id' }
+          )
+        ),
+      ];
       if (m.teams.length > 0) {
-        const { error: tErr } = await admin.from('teams').upsert(
-          m.teams.map((t) => ({
-            id: t.id,
-            match_id: m.id,
-            side: t.side,
-            name: t.name,
-            short_name: t.shortName,
-            captain_team_player_id: null,
-          })),
-          { onConflict: 'id' }
+        wave1.push(
+          Promise.resolve(
+            admin.from('teams').upsert(
+              m.teams.map((t) => ({
+                id: t.id,
+                match_id: m.id,
+                side: t.side,
+                name: t.name,
+                short_name: t.shortName,
+                captain_team_player_id: null,
+              })),
+              { onConflict: 'id' }
+            )
+          )
         );
-        if (tErr) {
-          return { ok: false, status: 500, error: tErr.message };
-        }
       }
 
-      // Prune unassigned team_players before deliveries exist so team edits persist cleanly
       if (m.deliveries.length === 0 && m.innings.length === 0) {
-        const keepTpIds = new Set(m.teamPlayers.map((tp) => tp.id));
-        const { data: existingTps } = await admin
-          .from('team_players')
-          .select('id')
-          .eq('match_id', m.id);
-        const delTpIds = (existingTps ?? []).map((x) => x.id).filter((id) => !keepTpIds.has(id));
-        if (delTpIds.length > 0) {
-          await admin.from('team_players').delete().in('id', delTpIds);
-        }
+        const [existingTpsRes, existingAttsRes, ...w1Res] = await Promise.all([
+          admin.from('team_players').select('id').eq('match_id', m.id),
+          admin.from('match_attendance').select('id').eq('match_id', m.id),
+          ...wave1,
+        ]);
+        const w1Err = w1Res.find((r) => r.error)?.error;
+        if (w1Err) return { ok: false, status: 500, error: w1Err.message };
 
+        const keepTpIds = new Set(m.teamPlayers.map((tp) => tp.id));
+        const delTpIds = (existingTpsRes.data ?? []).map((x) => x.id).filter((id) => !keepTpIds.has(id));
         const keepAttIds = new Set(m.attendance.map((a) => a.id));
-        const { data: existingAtts } = await admin
-          .from('match_attendance')
-          .select('id')
-          .eq('match_id', m.id);
-        const delAttIds = (existingAtts ?? []).map((x) => x.id).filter((id) => !keepAttIds.has(id));
-        if (delAttIds.length > 0) {
-          await admin.from('match_attendance').delete().in('id', delAttIds);
+        const delAttIds = (existingAttsRes.data ?? []).map((x) => x.id).filter((id) => !keepAttIds.has(id));
+
+        const pruneOps: Array<Promise<{ error: { message: string } | null }>> = [];
+        if (delTpIds.length > 0) {
+          pruneOps.push(Promise.resolve(admin.from('team_players').delete().in('id', delTpIds)));
         }
+        if (delAttIds.length > 0) {
+          pruneOps.push(Promise.resolve(admin.from('match_attendance').delete().in('id', delAttIds)));
+        }
+        if (pruneOps.length > 0) await Promise.all(pruneOps);
+      } else {
+        const w1Res = await Promise.all(wave1);
+        const w1Err = w1Res.find((r) => r.error)?.error;
+        if (w1Err) return { ok: false, status: 500, error: w1Err.message };
       }
 
       if (m.attendance.length > 0) {
@@ -2598,9 +3431,7 @@ export async function saveMatchStateOnServer(params: {
           })),
           { onConflict: 'id' }
         );
-        if (aErr) {
-          return { ok: false, status: 500, error: aErr.message };
-        }
+        if (aErr) return { ok: false, status: 500, error: aErr.message };
       }
 
       if (m.teamPlayers.length > 0) {
@@ -2618,91 +3449,138 @@ export async function saveMatchStateOnServer(params: {
           })),
           { onConflict: 'id' }
         );
-        if (tpErr) {
-          return { ok: false, status: 500, error: tpErr.message };
-        }
+        if (tpErr) return { ok: false, status: 500, error: tpErr.message };
       }
 
-      for (const t of m.teams) {
-        const { error: capErr } = await admin
-          .from('teams')
-          .update({ captain_team_player_id: t.captainTeamPlayerId })
-          .eq('id', t.id);
-        if (capErr) {
-          return { ok: false, status: 500, error: capErr.message };
-        }
-      }
-
-      if (m.tossWinnerTeamId) {
-        const { error: tossErr } = await admin
-          .from('matches')
-          .update({ toss_winner_team_id: m.tossWinnerTeamId })
-          .eq('id', m.id);
-        if (tossErr) {
-          return { ok: false, status: 500, error: tossErr.message };
-        }
-      }
-
+      const wave3: Array<Promise<{ error: { message: string } | null }>> = [];
       if (m.innings.length > 0) {
-        const { error: iErr } = await admin.from('innings').upsert(
-          m.innings.map((i) => ({
-            id: i.id,
-            match_id: m.id,
-            innings_number: i.inningsNumber,
-            batting_team_id: i.battingTeamId,
-            bowling_team_id: i.bowlingTeamId,
-            target_runs: i.targetRuns,
-            status: i.status,
-            total_runs: i.totalRuns,
-            total_wickets: i.totalWickets,
-            legal_balls: i.legalBalls,
-            extras_total: i.extrasTotal,
-            opening_striker_id: i.openingStrikerId,
-            opening_non_striker_id: i.openingNonStrikerId,
-            opening_bowler_id: i.openingBowlerId,
-            current_striker_id: i.currentStrikerId,
-            current_non_striker_id: i.currentNonStrikerId,
-            current_bowler_id: i.currentBowlerId,
-            free_hit_active: i.freeHitActive,
-            consecutive_wides: i.consecutiveWides,
-            started_at: i.startedAt,
-            completed_at: i.completedAt,
-            is_super_over: Boolean(i.isSuperOver),
-            super_over_overs: i.superOverOvers ?? null,
-            super_over_max_wickets: i.superOverMaxWickets ?? null,
-            allowed_batter_ids: i.allowedBatterIds ?? [],
-            batter_changes: i.batterChanges ?? [],
-          })),
-          { onConflict: 'id' }
+        wave3.push(
+          Promise.resolve(
+            admin.from('innings').upsert(
+              m.innings.map((i) => ({
+                id: i.id,
+                match_id: m.id,
+                innings_number: i.inningsNumber,
+                batting_team_id: i.battingTeamId,
+                bowling_team_id: i.bowlingTeamId,
+                target_runs: i.targetRuns,
+                status: i.status,
+                total_runs: i.totalRuns,
+                total_wickets: i.totalWickets,
+                legal_balls: i.legalBalls,
+                extras_total: i.extrasTotal,
+                opening_striker_id: i.openingStrikerId,
+                opening_non_striker_id: i.openingNonStrikerId,
+                opening_bowler_id: i.openingBowlerId,
+                current_striker_id: i.currentStrikerId,
+                current_non_striker_id: i.currentNonStrikerId,
+                current_bowler_id: i.currentBowlerId,
+                free_hit_active: i.freeHitActive,
+                consecutive_wides: i.consecutiveWides,
+                started_at: i.startedAt,
+                completed_at: i.completedAt,
+                is_super_over: Boolean(i.isSuperOver),
+                super_over_overs: i.superOverOvers ?? null,
+                super_over_max_wickets: i.superOverMaxWickets ?? null,
+                allowed_batter_ids: i.allowedBatterIds ?? [],
+                batter_changes: i.batterChanges ?? [],
+              })),
+              { onConflict: 'id' }
+            )
+          )
         );
-        if (iErr) {
-          return { ok: false, status: 500, error: iErr.message };
-        }
       }
-
-      if (m.result) {
-        const { error: resErr } = await admin.from('match_results').upsert(
-          {
-            id: m.result.id,
-            match_id: m.id,
-            winner_team_id: m.result.winnerTeamId,
-            loser_team_id: m.result.loserTeamId,
-            result_type: m.result.resultType,
-            margin: m.result.margin,
-            result_summary: m.result.resultSummary,
-            player_of_match_team_player_id: m.result.playerOfMatchTeamPlayerId,
-          },
-          { onConflict: 'match_id' }
+      for (const t of m.teams) {
+        wave3.push(
+          Promise.resolve(
+            admin.from('teams').update({ captain_team_player_id: t.captainTeamPlayerId }).eq('id', t.id)
+          )
         );
-        if (resErr) {
-          return { ok: false, status: 500, error: resErr.message };
-        }
+      }
+      if (m.tossWinnerTeamId) {
+        wave3.push(
+          Promise.resolve(
+            admin.from('matches').update({ toss_winner_team_id: m.tossWinnerTeamId }).eq('id', m.id)
+          )
+        );
+      }
+      if (m.result) {
+        wave3.push(
+          Promise.resolve(
+            admin.from('match_results').upsert(
+              {
+                id: m.result.id,
+                match_id: m.id,
+                winner_team_id: m.result.winnerTeamId,
+                loser_team_id: m.result.loserTeamId,
+                result_type: m.result.resultType,
+                margin: m.result.margin,
+                result_summary: m.result.resultSummary,
+                player_of_match_team_player_id: m.result.playerOfMatchTeamPlayerId,
+              },
+              { onConflict: 'match_id' }
+            )
+          )
+        );
+      }
+      if (wave3.length > 0) {
+        const w3Res = await Promise.all(wave3);
+        const w3Err = w3Res.find((r) => r.error)?.error;
+        if (w3Err) return { ok: false, status: 500, error: w3Err.message };
       }
 
       return { ok: true, match: m, guest: savedGuests[0] ?? null, guests: savedGuests };
     }
 
-    const store = await ensureReadStore();
+    const [store, policies] = await Promise.all([ensureReadStore(), getGlobalPolicies()]);
+    const actorProfile = store.profiles.find((p) => p.id === params.actorProfileId) ?? null;
+    if (!actorProfile) {
+      return { ok: false, status: 401, error: 'Sign in required.' };
+    }
+    const actorPlayer = store.players.find((pl) => pl.profileId === actorProfile.id) ?? null;
+    const isAdmin = actorProfile.role === 'admin';
+    const existingMatch = store.matches.find((x) => x.id === m.id) ?? null;
+    const isCreationOrSetupTransition =
+      !existingMatch ||
+      (existingMatch.status !== 'live' && existingMatch.status !== 'completed') ||
+      (m.status !== 'live' && m.status !== 'completed');
+
+    if (isCreationOrSetupTransition) {
+      if (!isAdmin) {
+        return { ok: false, status: 403, error: 'Only administrators can create or configure matches.' };
+      }
+      const resolvedScorers = resolveConfiguredDefaultScorers({
+        scorerConfig: policies.scorerConfig,
+        profiles: store.profiles,
+        players: store.players,
+      });
+      if (!resolvedScorers.ok && (m.status === 'live' || policies.scorerConfig.requireConfiguredScorer)) {
+        return {
+          ok: false,
+          status: 400,
+          error: resolvedScorers.error ?? 'No valid default scorer is configured.',
+        };
+      }
+      m = {
+        ...m,
+        assignedScorers: resolvedScorers.ok ? resolvedScorers.assignedScorers : [],
+      };
+    } else {
+      const allowedLive = canPerformScoringAction({
+        match: existingMatch,
+        profile: actorProfile,
+        player: actorPlayer,
+        scorerConfig: policies.scorerConfig,
+        action: 'live',
+      });
+      if (!allowedLive) {
+        return { ok: false, status: 403, error: 'You are not authorized to score or update this match.' };
+      }
+      if (!isAdmin) {
+        m = { ...m, assignedScorers: existingMatch.assignedScorers };
+      }
+    }
+
     for (const g of incomingGuests) {
       const cleanPhone = g.phone ? normalizePhone(g.phone) : null;
       if (cleanPhone) {

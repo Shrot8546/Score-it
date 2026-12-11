@@ -17,12 +17,28 @@ import type {
   WicketRecord,
 } from '@/types/cricket';
 
+function groupByMatchId<T extends { match_id: string }>(rows: T[]): Map<string, T[]> {
+  const map = new Map<string, T[]>();
+  for (const row of rows) {
+    const existing = map.get(row.match_id);
+    if (existing) {
+      existing.push(row);
+    } else {
+      map.set(row.match_id, [row]);
+    }
+  }
+  return map;
+}
+
 /**
  * Fetch the full normalized state from Supabase PostgreSQL.
  */
-export async function fetchSupabaseState(supabase: SupabaseClient): Promise<Partial<AppDatabaseState>> {
+export async function fetchSupabaseState(
+  supabase: SupabaseClient,
+  options?: { skipAuthUser?: boolean }
+): Promise<Partial<AppDatabaseState>> {
   const [
-    { data: authData },
+    authRes,
     profilesRes,
     playersRes,
     guestsRes,
@@ -38,7 +54,9 @@ export async function fetchSupabaseState(supabase: SupabaseClient): Promise<Part
     ruleChangesRes,
     correctionsRes,
   ] = await Promise.all([
-    supabase.auth.getUser(),
+    options?.skipAuthUser
+      ? Promise.resolve({ data: { user: null } })
+      : supabase.auth.getUser(),
     supabase.from('profiles').select('*'),
     supabase.from('players').select('*').order('created_at', { ascending: true }),
     supabase.from('guest_players').select('*').order('created_at', { ascending: false }),
@@ -54,6 +72,8 @@ export async function fetchSupabaseState(supabase: SupabaseClient): Promise<Part
     supabase.from('match_rule_changes').select('*').order('changed_at', { ascending: true }),
     supabase.from('delivery_corrections').select('*').order('corrected_at', { ascending: true }),
   ]);
+
+  const authData = authRes.data;
 
   if (playersRes.error) {
     throw new Error(playersRes.error.message);
@@ -151,8 +171,18 @@ export async function fetchSupabaseState(supabase: SupabaseClient): Promise<Part
     });
   }
 
+  const rulesByMatchId = new Map(rulesRows.map((x) => [x.match_id as string, x]));
+  const attendanceByMatchId = groupByMatchId(attendanceRows);
+  const teamsByMatchId = groupByMatchId(teamsRows);
+  const teamPlayersByMatchId = groupByMatchId(teamPlayersRows);
+  const inningsByMatchId = groupByMatchId(inningsRows);
+  const deliveriesByMatchId = groupByMatchId(deliveriesRows);
+  const resultsByMatchId = new Map(resultsRows.map((x) => [x.match_id as string, x]));
+  const ruleChangesByMatchId = groupByMatchId(ruleChangesRows);
+  const correctionsByMatchId = groupByMatchId(correctionsRows);
+
   const matches: MatchRecord[] = matchesRows.map((m) => {
-    const r = rulesRows.find((x) => x.match_id === m.id);
+    const r = rulesByMatchId.get(m.id);
     const rules: MatchRules = r
       ? {
           id: r.id,
@@ -225,110 +255,100 @@ export async function fetchSupabaseState(supabase: SupabaseClient): Promise<Part
           rulesConfirmed: false,
         };
 
-    const attendance: MatchAttendance[] = attendanceRows
-      .filter((a) => a.match_id === m.id)
-      .map((a) => ({
-        id: a.id,
-        matchId: a.match_id,
-        playerId: a.player_id,
-        guestPlayerId: a.guest_player_id,
-        isAvailable: a.is_available,
-        checkedInAt: a.checked_in_at,
-      }));
+    const attendance: MatchAttendance[] = (attendanceByMatchId.get(m.id) ?? []).map((a) => ({
+      id: a.id,
+      matchId: a.match_id,
+      playerId: a.player_id,
+      guestPlayerId: a.guest_player_id,
+      isAvailable: a.is_available,
+      checkedInAt: a.checked_in_at,
+    }));
 
-    const teams: Team[] = teamsRows
-      .filter((t) => t.match_id === m.id)
-      .map((t) => ({
-        id: t.id,
-        matchId: t.match_id,
-        side: t.side,
-        name: t.name,
-        shortName: t.short_name,
-        captainTeamPlayerId: t.captain_team_player_id,
-      }));
+    const teams: Team[] = (teamsByMatchId.get(m.id) ?? []).map((t) => ({
+      id: t.id,
+      matchId: t.match_id,
+      side: t.side,
+      name: t.name,
+      shortName: t.short_name,
+      captainTeamPlayerId: t.captain_team_player_id,
+    }));
 
-    const teamPlayers: TeamPlayer[] = teamPlayersRows
-      .filter((tp) => tp.match_id === m.id)
-      .map((tp) => ({
-        id: tp.id,
-        matchId: tp.match_id,
-        teamId: tp.team_id,
-        attendanceId: tp.attendance_id,
-        playerId: tp.player_id,
-        guestPlayerId: tp.guest_player_id,
-        isGuest: tp.guest_player_id !== null,
-        uidLabel:
-          (tp.player_id ? playerUidMap.get(tp.player_id) : guestUidMap.get(tp.guest_player_id)) ??
-          'PLY',
-        displayName: tp.display_name,
-        isCaptain: tp.is_captain,
-        battingOrder: tp.batting_order,
-      }));
+    const teamPlayers: TeamPlayer[] = (teamPlayersByMatchId.get(m.id) ?? []).map((tp) => ({
+      id: tp.id,
+      matchId: tp.match_id,
+      teamId: tp.team_id,
+      attendanceId: tp.attendance_id,
+      playerId: tp.player_id,
+      guestPlayerId: tp.guest_player_id,
+      isGuest: tp.guest_player_id !== null,
+      uidLabel:
+        (tp.player_id ? playerUidMap.get(tp.player_id) : guestUidMap.get(tp.guest_player_id)) ??
+        'PLY',
+      displayName: tp.display_name,
+      isCaptain: tp.is_captain,
+      battingOrder: tp.batting_order,
+    }));
 
-    const innings: Innings[] = inningsRows
-      .filter((i) => i.match_id === m.id)
-      .map((i) => ({
-        id: i.id,
-        matchId: i.match_id,
-        inningsNumber: i.innings_number,
-        battingTeamId: i.batting_team_id,
-        bowlingTeamId: i.bowling_team_id,
-        targetRuns: i.target_runs,
-        status: i.status,
-        totalRuns: i.total_runs,
-        totalWickets: i.total_wickets,
-        legalBalls: i.legal_balls,
-        extrasTotal: i.extras_total,
-        openingStrikerId: i.opening_striker_id,
-        openingNonStrikerId: i.opening_non_striker_id,
-        openingBowlerId: i.opening_bowler_id,
-        currentStrikerId: i.current_striker_id,
-        currentNonStrikerId: i.current_non_striker_id,
-        currentBowlerId: i.current_bowler_id,
-        freeHitActive: i.free_hit_active,
-        consecutiveWides: i.consecutive_wides,
-        startedAt: i.started_at,
-        completedAt: i.completed_at,
-        isSuperOver: Boolean(i.is_super_over),
-        superOverOvers: i.super_over_overs ?? null,
-        superOverMaxWickets: i.super_over_max_wickets ?? null,
-        allowedBatterIds: Array.isArray(i.allowed_batter_ids) ? i.allowed_batter_ids : [],
-        batterChanges: Array.isArray(i.batter_changes) ? i.batter_changes : [],
-      }));
+    const innings: Innings[] = (inningsByMatchId.get(m.id) ?? []).map((i) => ({
+      id: i.id,
+      matchId: i.match_id,
+      inningsNumber: i.innings_number,
+      battingTeamId: i.batting_team_id,
+      bowlingTeamId: i.bowling_team_id,
+      targetRuns: i.target_runs,
+      status: i.status,
+      totalRuns: i.total_runs,
+      totalWickets: i.total_wickets,
+      legalBalls: i.legal_balls,
+      extrasTotal: i.extras_total,
+      openingStrikerId: i.opening_striker_id,
+      openingNonStrikerId: i.opening_non_striker_id,
+      openingBowlerId: i.opening_bowler_id,
+      currentStrikerId: i.current_striker_id,
+      currentNonStrikerId: i.current_non_striker_id,
+      currentBowlerId: i.current_bowler_id,
+      freeHitActive: i.free_hit_active,
+      consecutiveWides: i.consecutive_wides,
+      startedAt: i.started_at,
+      completedAt: i.completed_at,
+      isSuperOver: Boolean(i.is_super_over),
+      superOverOvers: i.super_over_overs ?? null,
+      superOverMaxWickets: i.super_over_max_wickets ?? null,
+      allowedBatterIds: Array.isArray(i.allowed_batter_ids) ? i.allowed_batter_ids : [],
+      batterChanges: Array.isArray(i.batter_changes) ? i.batter_changes : [],
+    }));
 
-    const deliveries: Delivery[] = deliveriesRows
-      .filter((d) => d.match_id === m.id)
-      .map((d) => ({
-        id: d.id,
-        matchId: d.match_id,
-        inningsId: d.innings_id,
-        sequenceNumber: d.sequence_number,
-        overNumber: d.over_number,
-        ballNumber: d.ball_number,
-        strikerId: d.striker_id,
-        nonStrikerId: d.non_striker_id,
-        bowlerId: d.bowler_id,
-        batterRuns: d.batter_runs,
-        extras: d.extras,
-        extraType: d.extra_type,
-        penaltyRuns: d.penalty_runs,
-        runningRuns: d.running_runs,
-        totalRuns: d.total_runs,
-        isWicket: d.is_wicket,
-        dismissalType: d.dismissal_type,
-        shotDirection: d.shot_direction,
-        isLegalDelivery: d.is_legal_delivery,
-        isFreeHit: d.is_free_hit,
-        consecutiveWideSeq: d.consecutive_wide_seq,
-        isBoundaryFour: d.is_boundary_four,
-        isBoundarySix: d.is_boundary_six,
-        notes: d.notes,
-        clientMutationId: d.client_mutation_id ?? d.id,
-        recordedAt: d.recorded_at,
-        wicket: wicketByDeliveryId.get(d.id) ?? null,
-      }));
+    const deliveries: Delivery[] = (deliveriesByMatchId.get(m.id) ?? []).map((d) => ({
+      id: d.id,
+      matchId: d.match_id,
+      inningsId: d.innings_id,
+      sequenceNumber: d.sequence_number,
+      overNumber: d.over_number,
+      ballNumber: d.ball_number,
+      strikerId: d.striker_id,
+      nonStrikerId: d.non_striker_id,
+      bowlerId: d.bowler_id,
+      batterRuns: d.batter_runs,
+      extras: d.extras,
+      extraType: d.extra_type,
+      penaltyRuns: d.penalty_runs,
+      runningRuns: d.running_runs,
+      totalRuns: d.total_runs,
+      isWicket: d.is_wicket,
+      dismissalType: d.dismissal_type,
+      shotDirection: d.shot_direction,
+      isLegalDelivery: d.is_legal_delivery,
+      isFreeHit: d.is_free_hit,
+      consecutiveWideSeq: d.consecutive_wide_seq,
+      isBoundaryFour: d.is_boundary_four,
+      isBoundarySix: d.is_boundary_six,
+      notes: d.notes,
+      clientMutationId: d.client_mutation_id ?? d.id,
+      recordedAt: d.recorded_at,
+      wicket: wicketByDeliveryId.get(d.id) ?? null,
+    }));
 
-    const resRow = resultsRows.find((x) => x.match_id === m.id);
+    const resRow = resultsByMatchId.get(m.id);
     const result: MatchResult | null = resRow
       ? {
           id: resRow.id,
@@ -342,39 +362,35 @@ export async function fetchSupabaseState(supabase: SupabaseClient): Promise<Part
         }
       : null;
 
-    const ruleChanges: RuleChangeAudit[] = ruleChangesRows
-      .filter((rc) => rc.match_id === m.id)
-      .map((rc) => ({
-        id: rc.id,
-        matchId: rc.match_id,
-        changedByProfileId: rc.changed_by_profile_id,
-        changedByName: rc.changed_by_name,
-        changedAt: rc.changed_at,
-        effectiveInningsNumber: rc.effective_innings_number,
-        effectiveLegalBalls: rc.effective_legal_balls,
-        effectiveOversDisplay: rc.effective_overs_display,
-        effectiveFromSequenceByInnings: rc.effective_from_sequence_by_innings ?? {},
-        changes: rc.changes ?? [],
-        previousRules: rc.previous_rules,
-        newRules: rc.new_rules,
-        reason: rc.reason ?? undefined,
-      }));
+    const ruleChanges: RuleChangeAudit[] = (ruleChangesByMatchId.get(m.id) ?? []).map((rc) => ({
+      id: rc.id,
+      matchId: rc.match_id,
+      changedByProfileId: rc.changed_by_profile_id,
+      changedByName: rc.changed_by_name,
+      changedAt: rc.changed_at,
+      effectiveInningsNumber: rc.effective_innings_number,
+      effectiveLegalBalls: rc.effective_legal_balls,
+      effectiveOversDisplay: rc.effective_overs_display,
+      effectiveFromSequenceByInnings: rc.effective_from_sequence_by_innings ?? {},
+      changes: rc.changes ?? [],
+      previousRules: rc.previous_rules,
+      newRules: rc.new_rules,
+      reason: rc.reason ?? undefined,
+    }));
 
-    const corrections: DeliveryCorrectionAudit[] = correctionsRows
-      .filter((c) => c.match_id === m.id)
-      .map((c) => ({
-        id: c.id,
-        matchId: c.match_id,
-        inningsId: c.innings_id,
-        deliveryId: c.delivery_id,
-        sequenceNumber: c.sequence_number,
-        originalValues: c.original_values,
-        correctedValues: c.corrected_values,
-        correctedByProfileId: c.corrected_by_profile_id,
-        correctedByName: c.corrected_by_name,
-        correctedAt: c.corrected_at,
-        reason: c.reason ?? undefined,
-      }));
+    const corrections: DeliveryCorrectionAudit[] = (correctionsByMatchId.get(m.id) ?? []).map((c) => ({
+      id: c.id,
+      matchId: c.match_id,
+      inningsId: c.innings_id,
+      deliveryId: c.delivery_id,
+      sequenceNumber: c.sequence_number,
+      originalValues: c.original_values,
+      correctedValues: c.corrected_values,
+      correctedByProfileId: c.corrected_by_profile_id,
+      correctedByName: c.corrected_by_name,
+      correctedAt: c.corrected_at,
+      reason: c.reason ?? undefined,
+    }));
 
     return {
       id: m.id,

@@ -13,18 +13,22 @@ import {
   Users,
   Coins,
   Lock,
+  UserCog,
 } from 'lucide-react';
 import type {
   GuestPlayer,
   Innings,
-  MatchAssignedScorer,
   MatchRecord,
   MatchRules,
   RegisteredPlayer,
   Team,
   TeamPlayer,
 } from '@/types/cricket';
-import { canManageMatches } from '@/lib/cricket/permissions';
+import {
+  canManageMatches,
+  getMatchScorerNames,
+  resolveConfiguredDefaultScorers,
+} from '@/lib/cricket/permissions';
 import {
   evaluateAttendeesForBalancing,
   generateBalancedTeams,
@@ -42,7 +46,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { PlayerSelectorPanel } from '@/components/players/PlayerSelectorPanel';
-import { ScorerAssignmentCard } from '@/components/matches/ScorerAssignmentCard';
 import {
   MatchRulesConfigurator,
   MatchRulesSummaryCard,
@@ -69,9 +72,21 @@ export function MatchSetupWizard({ match }: { match: MatchRecord }) {
   const {
     state,
     activeProfile,
+    scorerConfig,
     fetchServerRoster,
     commitMatchSetupStep,
   } = useAppStore();
+
+  const configuredScorersSummary = useMemo(() => {
+    const names = getMatchScorerNames(match);
+    if (names.length > 0) return names.join(', ');
+    const resolved = resolveConfiguredDefaultScorers({
+      scorerConfig,
+      profiles: state.profiles,
+      players: state.players,
+    });
+    return resolved.ok ? resolved.assignedScorers.map((s) => s.name).join(', ') : 'Admin Config Required';
+  }, [match, scorerConfig, state.profiles, state.players]);
 
   const isAdmin = canManageMatches(activeProfile);
 
@@ -572,16 +587,6 @@ export function MatchSetupWizard({ match }: { match: MatchRecord }) {
     persistDraftLocally(nextMatch, pendingGuests, step);
   };
 
-  // Page 4: Local scorer assignment while reviewing (zero server requests)
-  const handleLocalScorersChange = (scorers: MatchAssignedScorer[]) => {
-    const nextMatch: MatchRecord = {
-      ...draftMatch,
-      assignedScorers: scorers,
-    };
-    setDraftMatch(nextMatch);
-    persistDraftLocally(nextMatch, pendingGuests, step);
-  };
-
   // Determine batting/bowling teams for 1st innings from toss
   const firstInningsTeams = useMemo(() => {
     if (activeMatchView.tossWinnerTeamId && activeMatchView.tossDecision) {
@@ -699,7 +704,7 @@ export function MatchSetupWizard({ match }: { match: MatchRecord }) {
                 <Badge variant="secondary">{players.length} players</Badge>
               </div>
               {players.length === 0 ? (
-                <p className="text-xs text-zinc-9500">Teams not assigned yet.</p>
+                <p className="text-xs text-zinc-500">Teams not assigned yet.</p>
               ) : (
                 <ul className="space-y-1 text-xs text-zinc-700">
                   {players.map((p) => (
@@ -723,7 +728,13 @@ export function MatchSetupWizard({ match }: { match: MatchRecord }) {
           ))}
         </div>
 
-        <ScorerAssignmentCard match={match} />
+        <div className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs">
+          <span className="inline-flex items-center gap-1.5 text-zinc-600">
+            <UserCog className="h-3.5 w-3.5 text-indigo-600" />
+            <span>Configured Scorer:</span>
+          </span>
+          <strong className="text-black">{configuredScorersSummary}</strong>
+        </div>
         <MatchRulesSummaryCard rules={match.rules} />
       </div>
     );
@@ -1253,10 +1264,13 @@ export function MatchSetupWizard({ match }: { match: MatchRecord }) {
             ))}
           </div>
 
-          <ScorerAssignmentCard
-            match={draftMatch}
-            onLocalChange={handleLocalScorersChange}
-          />
+          <div className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 text-zinc-600">
+              <UserCog className="h-3.5 w-3.5 text-indigo-600" />
+              <span>Scorer (Admin Config):</span>
+            </span>
+            <strong className="text-black">{configuredScorersSummary}</strong>
+          </div>
 
           <MatchRulesSummaryCard rules={draftMatch.rules} />
 

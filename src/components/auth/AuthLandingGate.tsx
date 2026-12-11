@@ -29,15 +29,15 @@ export function AuthLandingGate() {
 
           <div className="rounded-2xl border border-zinc-200 bg-zinc-50 divide-y divide-zinc-200">
             <div className="flex items-center gap-3 px-3.5 py-2.5">
-              <Target className="h-4 w-4 text-black shrink-0" />
+              <Target className="h-4 w-4 text-emerald-600 shrink-0" />
               <p className="text-xs text-zinc-700">Live ball-by-ball scoreboard &amp; wagon wheels</p>
             </div>
             <div className="flex items-center gap-3 px-3.5 py-2.5">
-              <ShieldCheck className="h-4 w-4 text-black shrink-0" />
-              <p className="text-xs text-zinc-700">Admin match control &amp; assigned team scorers</p>
+              <ShieldCheck className="h-4 w-4 text-indigo-600 shrink-0" />
+              <p className="text-xs text-zinc-700">Admin match control &amp; scorer permissions</p>
             </div>
             <div className="flex items-center gap-3 px-3.5 py-2.5">
-              <BarChart3 className="h-4 w-4 text-black shrink-0" />
+              <BarChart3 className="h-4 w-4 text-amber-500 shrink-0" />
               <p className="text-xs text-zinc-700">Permanent player IDs &amp; 0–100 career ratings</p>
             </div>
           </div>

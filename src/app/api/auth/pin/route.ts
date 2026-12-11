@@ -1,63 +1,20 @@
+import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
-import crypto from 'node:crypto';
-import { promises as fs } from 'node:fs';
-import path from 'node:path';
-import { createClient } from '@supabase/supabase-js';
 import type { Profile, RegisteredPlayer } from '@/types/cricket';
-import { attachSessionCookie } from '@/lib/server/sessionCookie';
+import {
+  getSupabaseServiceClient,
+  hashPin,
+  readLocalPins,
+  verifyPinHash,
+  writeLocalPins,
+  type PinRecord,
+} from '@/lib/server/pinStore';
+import {
+  SESSION_COOKIE_NAME,
+  attachSessionCookie,
+  verifySessionToken,
+} from '@/lib/server/sessionCookie';
 import { generateId, normalizePhone } from '@/lib/utils';
-
-const DATA_DIR = path.join(process.cwd(), '.scoreit-data');
-const PIN_FILE = path.join(DATA_DIR, 'pins.json');
-
-interface PinRecord {
-  profileId: string;
-  username?: string | null;
-  phone?: string | null;
-  email?: string | null;
-  fullName: string;
-  role: Profile['role'];
-  passcodeHash: string;
-  playerId?: string | null;
-}
-
-function hashPin(pin: string): string {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const derived = crypto.scryptSync(pin, salt, 32).toString('hex');
-  return `${salt}:${derived}`;
-}
-
-function verifyPinHash(pin: string, stored: string): boolean {
-  const [salt, hashHex] = stored.split(':');
-  if (!salt || !hashHex) return false;
-  const derived = crypto.scryptSync(pin, salt, 32);
-  const storedBuf = Buffer.from(hashHex, 'hex');
-  if (derived.length !== storedBuf.length) return false;
-  return crypto.timingSafeEqual(derived, storedBuf);
-}
-
-function getSupabaseAdmin() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key || !url.startsWith('http')) return null;
-  return createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}
-
-async function readLocalPins(): Promise<PinRecord[]> {
-  try {
-    const raw = await fs.readFile(PIN_FILE, 'utf8');
-    return JSON.parse(raw) as PinRecord[];
-  } catch {
-    return [];
-  }
-}
-
-async function writeLocalPins(records: PinRecord[]): Promise<void> {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(PIN_FILE, JSON.stringify(records, null, 2), 'utf8');
-}
 
 function toPublicProfile(row: {
   id: string;
@@ -107,7 +64,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const admin = getSupabaseAdmin();
+    const admin = getSupabaseServiceClient();
 
     // 1. ADMIN LOGIN: name "Shrot", pass "8546"
     if (body.action === 'admin_login') {
@@ -354,66 +311,38 @@ export async function POST(req: Request) {
       );
     }
 
-    // 3. SET / UPDATE 4-DIGIT PIN (only updates existing profile or creates by unique phone)
+    // 3. SET / UPDATE 4-DIGIT PIN (only updates the signed-in user's own profile)
     if (body.action === 'set_pin') {
+      const cookieStore = await cookies();
+      const cookieProfileId = verifySessionToken(
+        cookieStore.get(SESSION_COOKIE_NAME)?.value
+      );
+      if (!cookieProfileId) {
+        return NextResponse.json(
+          { ok: false, error: 'Sign in required to change your PIN.' },
+          { status: 401 }
+        );
+      }
+      if (body.profileId && body.profileId !== cookieProfileId) {
+        return NextResponse.json(
+          { ok: false, error: 'Cannot change another user’s PIN.' },
+          { status: 403 }
+        );
+      }
+
       const phone = body.phone ? normalizePhone(body.phone) : null;
-      const profileId = body.profileId || generateId();
+      const profileId = cookieProfileId;
       const passcodeHash = hashPin(pin);
 
       if (admin) {
-        const { data: existingById } = await admin
+        const { error: updErr } = await admin
           .from('profiles')
-          .select('id')
-          .eq('id', profileId)
-          .maybeSingle();
-
-        if (existingById) {
-          const { error: updErr } = await admin
-            .from('profiles')
-            .update({ passcode_hash: passcodeHash })
-            .eq('id', profileId);
-          if (updErr) {
-            return NextResponse.json({ ok: false, error: updErr.message }, { status: 500 });
-          }
-        } else {
-          if (phone) {
-            const { data: existingByPhone } = await admin
-              .from('profiles')
-              .select('id')
-              .eq('phone', phone)
-              .maybeSingle();
-            if (existingByPhone) {
-              const { error: updPhoneErr } = await admin
-                .from('profiles')
-                .update({ passcode_hash: passcodeHash })
-                .eq('id', existingByPhone.id);
-              if (updPhoneErr) {
-                return NextResponse.json({ ok: false, error: updPhoneErr.message }, { status: 500 });
-              }
-            } else {
-              await admin.from('profiles').insert({
-                id: profileId,
-                phone,
-                email: body.email ?? null,
-                full_name: body.fullName ?? 'ScoreIt Player',
-                role: body.role ?? 'player',
-                passcode_hash: passcodeHash,
-              });
-            }
-          } else {
-            await admin.from('profiles').upsert(
-              {
-                id: profileId,
-                phone: null,
-                email: body.email ?? null,
-                full_name: body.fullName ?? 'ScoreIt Player',
-                role: body.role ?? 'player',
-                passcode_hash: passcodeHash,
-              },
-              { onConflict: 'id' }
-            );
-          }
+          .update({ passcode_hash: passcodeHash })
+          .eq('id', profileId);
+        if (updErr) {
+          return NextResponse.json({ ok: false, error: updErr.message }, { status: 500 });
         }
+        return NextResponse.json({ ok: true });
       }
 
       const localPins = await readLocalPins();

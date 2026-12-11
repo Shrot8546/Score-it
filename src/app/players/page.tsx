@@ -12,6 +12,7 @@ import {
   AlertTriangle,
   ChevronRight,
   Trash2,
+  Users,
 } from 'lucide-react';
 import type {
   BowlingAction,
@@ -134,18 +135,16 @@ export default function PlayersPage() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-extrabold text-black">Players</h1>
-          <p className="text-xs text-zinc-500">
-            Permanent ScoreIt Player IDs, ratings, comparisons & guest linking
-          </p>
-        </div>
         <div className="flex items-center gap-2">
+          <Users className="h-4.5 w-4.5 text-sky-600" />
+          <h1 className="text-base font-extrabold text-black">Players</h1>
+        </div>
+        <div className="flex items-center gap-1.5">
           <Button asChild size="sm" variant="outline">
             <Link href="/players/compare">
-              <ArrowLeftRight className="h-3.5 w-3.5" /> Compare
+              <ArrowLeftRight className="h-3.5 w-3.5 text-violet-600" /> Compare
             </Link>
           </Button>
           {isAdmin && (
@@ -157,7 +156,7 @@ export default function PlayersPage() {
                 setAddOpen(true);
               }}
             >
-              <UserPlus className="h-4 w-4" /> Add Player
+              <UserPlus className="h-3.5 w-3.5 text-sky-400" /> Add
             </Button>
           )}
         </div>
@@ -203,7 +202,7 @@ export default function PlayersPage() {
 
         <TabsContent value="registered" className="space-y-3">
           <div className="relative">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-9500" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}

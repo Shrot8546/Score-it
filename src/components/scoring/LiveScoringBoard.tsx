@@ -57,7 +57,7 @@ import { ScorerAssignmentCard } from '@/components/matches/ScorerAssignmentCard'
 import { SuperOverModal } from '@/components/scoring/SuperOverModal';
 import {
   canAssignMatchScorer,
-  canScoreMatch,
+  canPerformScoringAction,
   getMatchScorerNames,
 } from '@/lib/cricket/permissions';
 
@@ -79,6 +79,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
   const {
     activeProfile,
     activePlayer,
+    scorerConfig,
     recordBall,
     undoLastBall,
     editDelivery,
@@ -93,7 +94,34 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
     isScoringBusy,
   } = useAppStore();
 
-  const canScore = canScoreMatch(match, activeProfile, activePlayer);
+  const canScore = canPerformScoringAction({
+    match,
+    profile: activeProfile,
+    player: activePlayer,
+    scorerConfig,
+    action: 'live',
+  });
+  const canEditDeliveries = canPerformScoringAction({
+    match,
+    profile: activeProfile,
+    player: activePlayer,
+    scorerConfig,
+    action: 'edit_delivery',
+  });
+  const canChangeRules = canPerformScoringAction({
+    match,
+    profile: activeProfile,
+    player: activePlayer,
+    scorerConfig,
+    action: 'change_rules',
+  });
+  const canEndInnings = canPerformScoringAction({
+    match,
+    profile: activeProfile,
+    player: activePlayer,
+    scorerConfig,
+    action: 'end_innings',
+  });
   const isAdmin = canAssignMatchScorer(activeProfile);
   const scorerNames = useMemo(() => getMatchScorerNames(match), [match]);
 
@@ -443,37 +471,38 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                 variant="outline"
                 onClick={() => setScorerModalOpen(true)}
                 className="h-8 px-2"
-                title="Assign Match Scorer"
-                aria-label="Assign Match Scorer"
+                title="Scorer Override"
+                aria-label="Scorer Override"
               >
-                <UserCog className="h-3.5 w-3.5" />
+                <UserCog className="h-3.5 w-3.5 text-indigo-600" />
               </Button>
             )}
-            {canScore ? (
+            {canChangeRules ? (
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
                 onClick={openMatchSettings}
                 className="h-8 px-2"
-                title="Match Settings (Edit Rules)"
-                aria-label="Match Settings"
+                title="Match Rules"
+                aria-label="Match Rules"
               >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
+                <SlidersHorizontal className="h-3.5 w-3.5 text-violet-600" />
               </Button>
-            ) : (
+            ) : !canScore ? (
               <Badge variant="secondary" className="h-8 px-2 text-[10px]">
-                <Eye className="h-3 w-3 mr-1" /> Spectator
+                <Eye className="h-3 w-3 mr-1 text-zinc-500" /> Spectator
               </Badge>
-            )}
+            ) : null}
             <Button
               type="button"
               size="sm"
               variant="secondary"
               onClick={() => setScorecardModalOpen(true)}
               className="h-8 px-2.5"
+              title="Scorecard"
             >
-              <ClipboardList className="h-3.5 w-3.5" /> Card
+              <ClipboardList className="h-3.5 w-3.5 text-emerald-600" /> Card
             </Button>
           </div>
         </div>
@@ -945,13 +974,13 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
               <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
                 Latest Deliveries
               </span>
-              {canScore && lastDelivery && (
+              {canScore && canEditDeliveries && lastDelivery && (
                 <button
                   type="button"
                   onClick={openEditLastDelivery}
                   className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-700 hover:text-black cursor-pointer"
                 >
-                  <Edit3 className="h-3 w-3" /> Edit Last Ball
+                  <Edit3 className="h-3 w-3 text-amber-600" /> Edit Last
                 </button>
               )}
             </div>
@@ -972,7 +1001,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                       className="flex items-center justify-between text-xs rounded-xl bg-zinc-50 border border-zinc-200 px-3 py-2"
                     >
                       <div className="min-w-0 pr-2">
-                        <span className="font-mono text-[11px] text-zinc-9500 mr-2">
+                        <span className="font-mono text-[11px] text-zinc-500 mr-2">
                           {d.overNumber}.{d.ballNumber}
                         </span>
                         <span className="text-zinc-800 font-medium">
@@ -986,7 +1015,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                         <span className="font-bold tabular-nums text-black">
                           {deliveryChipLabel(d)} ({d.totalRuns})
                         </span>
-                        {canScore && (
+                        {canScore && canEditDeliveries && (
                           <button
                             type="button"
                             onClick={() => setEditingTarget(d)}
@@ -994,7 +1023,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                             title="Edit this delivery"
                             aria-label={`Edit delivery ${d.overNumber}.${d.ballNumber}`}
                           >
-                            <Edit3 className="h-3 w-3" />
+                            <Edit3 className="h-3 w-3 text-amber-600" />
                           </button>
                         )}
                       </div>
@@ -1048,9 +1077,9 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                   className={cn(
                     'h-14 rounded-2xl border text-xl font-extrabold tabular-nums transition-transform active:scale-95 disabled:opacity-50 cursor-pointer',
                     runs === 6
-                      ? 'border-black bg-black text-white hover:bg-zinc-200'
+                      ? 'border-black bg-black text-white hover:bg-zinc-900'
                       : runs === 4
-                        ? 'border-zinc-500 bg-zinc-200 text-black hover:bg-zinc-700'
+                        ? 'border-zinc-500 bg-zinc-200 text-black hover:bg-zinc-300'
                         : 'border-zinc-200 bg-white text-zinc-900 hover:bg-zinc-100'
                   )}
                 >
@@ -1118,29 +1147,29 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
               <Button
                 type="button"
                 variant="secondary"
-                disabled={isScoringBusy || innDeliveries.length === 0}
+                disabled={!canEditDeliveries || isScoringBusy || innDeliveries.length === 0}
                 onClick={() => void undoLastBall(match.id, currentInnings.id)}
                 className="h-10 text-xs px-2"
               >
-                <RotateCcw className="h-3.5 w-3.5 shrink-0" /> Undo
+                <RotateCcw className="h-3.5 w-3.5 shrink-0 text-sky-600" /> Undo
               </Button>
               <Button
                 type="button"
                 variant="outline"
-                disabled={isScoringBusy || !lastDelivery}
+                disabled={!canEditDeliveries || isScoringBusy || !lastDelivery}
                 onClick={openEditLastDelivery}
                 className="h-10 text-xs px-2"
               >
-                <Edit3 className="h-3.5 w-3.5 shrink-0" /> Edit Last
+                <Edit3 className="h-3.5 w-3.5 shrink-0 text-amber-600" /> Edit
               </Button>
               <Button
                 type="button"
                 variant="amber"
-                disabled={isScoringBusy}
+                disabled={!canEndInnings || isScoringBusy}
                 onClick={() => setEndInningsModalOpen(true)}
                 className="h-10 text-xs px-2"
               >
-                End Innings
+                End Inn
               </Button>
             </div>
           </div>

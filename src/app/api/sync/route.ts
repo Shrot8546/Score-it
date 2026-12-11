@@ -1,26 +1,39 @@
 import { NextResponse } from 'next/server';
-import {
-  getServerStoreSummary,
-  processSyncBatch,
-  updateGlobalSyncPolicy,
-} from '@/lib/server/syncServerStore';
 import type {
   AppDatabaseState,
   ScoringSyncMode,
   SyncEvent,
   SyncFrequencyMode,
 } from '@/types/cricket';
+import { getVerifiedSessionProfileId, unauthorizedResponse } from '@/lib/server/authGuard';
+import {
+  getGlobalPolicies,
+  getServerStoreSummary,
+  processSyncBatch,
+  updateGlobalSyncPolicy,
+} from '@/lib/server/syncServerStore';
 
 export async function GET() {
   try {
+    const sessionProfileId = await getVerifiedSessionProfileId();
+    if (!sessionProfileId) {
+      const policies = await getGlobalPolicies();
+      return NextResponse.json({
+        ok: true,
+        authenticated: false,
+        syncPolicy: policies.syncPolicy,
+        scorerConfig: policies.scorerConfig,
+      });
+    }
     const summary = await getServerStoreSummary();
     return NextResponse.json({
       ok: true,
+      authenticated: true,
       ...summary,
     });
   } catch (err) {
     return NextResponse.json(
-      { ok: false, error: err instanceof Error ? err.message : 'Failed to read sync store.' },
+      { ok: false, error: err instanceof Error ? err.message : 'Failed to load sync summary.' },
       { status: 500 }
     );
   }
@@ -28,6 +41,11 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+    const sessionProfileId = await getVerifiedSessionProfileId();
+    if (!sessionProfileId) {
+      return unauthorizedResponse('Sign in required to synchronize match data.');
+    }
+
     const body = (await req.json()) as {
       deviceId?: string;
       scoringMode?: ScoringSyncMode;
@@ -37,17 +55,25 @@ export async function POST(req: Request) {
 
     if (!body.deviceId || !Array.isArray(body.events)) {
       return NextResponse.json(
-        { ok: false, error: 'Invalid sync payload: deviceId and events[] are required.' },
+        { ok: false, error: 'Missing deviceId or events payload.' },
         { status: 400 }
       );
     }
 
     const result = await processSyncBatch({
+      actorProfileId: sessionProfileId,
       deviceId: body.deviceId,
       scoringMode: body.scoringMode ?? 'local_first',
       events: body.events,
       snapshot: body.snapshot,
     });
+
+    if (result.ok === false) {
+      return NextResponse.json(
+        { ok: false, error: result.error ?? 'Unauthorized sync request.' },
+        { status: result.status ?? 403 }
+      );
+    }
 
     return NextResponse.json({
       ok: true,
@@ -63,22 +89,19 @@ export async function POST(req: Request) {
 
 export async function PUT(req: Request) {
   try {
+    const sessionProfileId = await getVerifiedSessionProfileId();
+    if (!sessionProfileId) {
+      return unauthorizedResponse();
+    }
+
     const body = (await req.json()) as {
-      profileId?: string;
       frequencyMode?: SyncFrequencyMode;
       intervalMinutes?: 1 | 5 | 10;
       scoringMode?: ScoringSyncMode;
     };
 
-    if (!body.profileId) {
-      return NextResponse.json(
-        { ok: false, error: 'Admin sign-in required to change sync settings.' },
-        { status: 403 }
-      );
-    }
-
     const result = await updateGlobalSyncPolicy({
-      profileId: body.profileId,
+      profileId: sessionProfileId,
       frequencyMode: body.frequencyMode,
       intervalMinutes: body.intervalMinutes,
       scoringMode: body.scoringMode,

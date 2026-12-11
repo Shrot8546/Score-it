@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
-import { createPlayerWithPinOnServer } from '@/lib/server/syncServerStore';
+import { getVerifiedSessionProfileId, unauthorizedResponse } from '@/lib/server/authGuard';
+import {
+  createPlayerWithPinOnServer,
+  verifyAdminProfileId,
+} from '@/lib/server/syncServerStore';
 import { attachSessionCookie } from '@/lib/server/sessionCookie';
 import type { BowlingAction, BowlingArm, PlayerCricketRole } from '@/types/cricket';
 
@@ -19,6 +23,20 @@ export async function POST(req: Request) {
       linkExistingPlayerId?: string;
       setSession?: boolean;
     };
+
+    if (!body.setSession) {
+      const sessionProfileId = await getVerifiedSessionProfileId();
+      if (!sessionProfileId) {
+        return unauthorizedResponse('Admin sign-in is required to create players.');
+      }
+      const isAdmin = await verifyAdminProfileId(sessionProfileId);
+      if (!isAdmin) {
+        return NextResponse.json(
+          { ok: false, error: 'Only administrators can add players directly.' },
+          { status: 403 }
+        );
+      }
+    }
 
     const result = await createPlayerWithPinOnServer({
       fullName: body.fullName ?? '',
