@@ -27,8 +27,9 @@ import type {
 import {
   SHOT_DIRECTIONS,
   buildInningsScorecard,
+  getBowlerEligibility,
 } from '@/lib/cricket/engine';
-import { diffMatchRules, resolveWidePenalty } from '@/lib/cricket/rules';
+import { diffMatchRules, resolveRulesForBattingTeam, resolveWidePenalty } from '@/lib/cricket/rules';
 import {
   calculateRequiredRunRate,
   calculateRunRate,
@@ -261,20 +262,36 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
       : inn2BattingSquad.find((p) => p.id !== effectiveInn2Striker)?.id || '';
   const effectiveInn2Bowler = inn2Bowler || inn2BowlingSquad[0]?.id || '';
 
+  const currentBattingTeam = currentInnings
+    ? match.teams.find((t) => t.id === currentInnings.battingTeamId) ?? null
+    : null;
+  const currentBattingSquadCount = currentInnings
+    ? match.teamPlayers.filter((tp) => tp.teamId === currentInnings.battingTeamId).length
+    : match.playersPerTeam;
+
   const effectiveMaxOvers = currentInnings?.isSuperOver
     ? currentInnings.superOverOvers ?? 1
     : match.rules.maxOvers;
+  const teamResolvedRules = useMemo(
+    () =>
+      resolveRulesForBattingTeam(
+        match.rules,
+        currentBattingTeam?.side,
+        currentBattingSquadCount
+      ),
+    [match.rules, currentBattingTeam?.side, currentBattingSquadCount]
+  );
   const effectiveMaxWickets = currentInnings?.isSuperOver
     ? currentInnings.superOverMaxWickets ?? 2
-    : match.rules.maxWickets;
+    : teamResolvedRules.maxWickets;
 
   const effectiveRules = useMemo(
     () => ({
-      ...match.rules,
+      ...teamResolvedRules,
       maxOvers: effectiveMaxOvers,
       maxWickets: effectiveMaxWickets,
     }),
-    [match.rules, effectiveMaxOvers, effectiveMaxWickets]
+    [teamResolvedRules, effectiveMaxOvers, effectiveMaxWickets]
   );
 
   const pendingRuleDiffs = useMemo(
@@ -1373,30 +1390,98 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
           <DialogHeader>
             <DialogTitle>Select Bowler</DialogTitle>
             <DialogDescription>
-              Choose who bowls over #{Math.floor(currentInnings.legalBalls / 6) + 1}.
+              Over #{Math.floor(currentInnings.legalBalls / 6) + 1}
+              {effectiveRules.maxOversPerBowler && !currentInnings.isSuperOver
+                ? ` • Max ${effectiveRules.maxOversPerBowler} ov/bowler • No 2 consecutive overs`
+                : ' • No 2 consecutive overs'}
             </DialogDescription>
           </DialogHeader>
+          {bowlingSquad.every(
+            (bw) =>
+              !getBowlerEligibility({
+                bowlerId: bw.id,
+                innings: currentInnings,
+                innDeliveries,
+                rules: effectiveRules,
+                bowlingSquadCount: bowlingSquad.length,
+              }).allowed
+          ) && (
+            <div className="rounded-lg border border-red-500/35 bg-red-500/10 p-2.5 text-xs text-red-600 space-y-2">
+              <p className="font-medium">
+                No eligible bowler remaining under current Ov/Bowler limit.
+              </p>
+              {canChangeRules && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setBowlerPickerOpen(false);
+                    openMatchSettings();
+                  }}
+                >
+                  Update Ov/Bowler in Rules
+                </Button>
+              )}
+            </div>
+          )}
           <div className="space-y-1.5 mt-2 max-h-72 overflow-y-auto">
             {bowlingSquad.map((bw: TeamPlayer) => {
               const bwStats = scorecard.bowlers.find((b) => b.teamPlayerId === bw.id);
+              const elig = getBowlerEligibility({
+                bowlerId: bw.id,
+                innings: currentInnings,
+                innDeliveries,
+                rules: effectiveRules,
+                bowlingSquadCount: bowlingSquad.length,
+              });
+              const selected = bw.id === currentInnings.currentBowlerId;
               return (
                 <button
                   key={bw.id}
                   type="button"
+                  disabled={!elig.allowed}
                   onClick={async () => {
-                    await setCurrentBowler(match.id, currentInnings.id, bw.id);
-                    setBowlerPickerOpen(false);
+                    try {
+                      setActionError(null);
+                      await setCurrentBowler(match.id, currentInnings.id, bw.id);
+                      setBowlerPickerOpen(false);
+                    } catch (err) {
+                      setActionError(
+                        err instanceof Error ? err.message : 'Unable to select bowler.'
+                      );
+                    }
                   }}
                   className={cn(
-                    'w-full flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-sm font-semibold cursor-pointer',
-                    bw.id === currentInnings.currentBowlerId
-                      ? 'border-black bg-black text-white'
-                      : 'border-zinc-200 bg-white text-zinc-900 hover:bg-zinc-100'
+                    'w-full flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-sm font-semibold',
+                    selected
+                      ? 'border-black bg-black text-white cursor-pointer'
+                      : elig.allowed
+                        ? 'border-zinc-200 bg-white text-zinc-900 hover:bg-zinc-100 cursor-pointer'
+                        : 'border-zinc-200 bg-zinc-50 text-zinc-400 opacity-65 cursor-not-allowed'
                   )}
                 >
-                  <span>{bw.displayName}</span>
-                  <span className="text-xs tabular-nums text-zinc-500">
-                    {bwStats ? `${bwStats.oversDisplay} ov • ${bwStats.wickets}-${bwStats.runsConceded}` : '0.0 ov'}
+                  <div className="min-w-0">
+                    <span className="block truncate">{bw.displayName}</span>
+                    {!elig.allowed && elig.reason && (
+                      <span className="block text-[10px] font-medium text-red-600">
+                        {elig.reason}
+                      </span>
+                    )}
+                  </div>
+                  <span
+                    className={cn(
+                      'text-xs tabular-nums shrink-0',
+                      selected ? 'text-zinc-300' : 'text-zinc-500'
+                    )}
+                  >
+                    {bwStats
+                      ? `${bwStats.oversDisplay}${
+                          elig.maxBallsAllowed ? `/${Math.floor(elig.maxBallsAllowed / 6)}` : ''
+                        } ov • ${bwStats.wickets}-${bwStats.runsConceded}`
+                      : `0.0${
+                          elig.maxBallsAllowed ? `/${Math.floor(elig.maxBallsAllowed / 6)}` : ''
+                        } ov`}
                   </span>
                 </button>
               );
@@ -1438,6 +1523,8 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
               <MatchRulesConfigurator
                 rules={draftRules}
                 playersPerTeam={match.playersPerTeam}
+                teamAName={match.teams.find((t) => t.side === 'A')?.name}
+                teamBName={match.teams.find((t) => t.side === 'B')?.name}
                 onChange={setDraftRules}
               />
               <div className="flex gap-2">

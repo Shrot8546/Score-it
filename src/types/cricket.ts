@@ -55,6 +55,8 @@ export interface CustomRuleItem {
   enabled: boolean;
 }
 
+export type LastManMode = 'off' | 'both' | 'team_a' | 'team_b';
+
 export interface MatchRules {
   id: string;
   matchId: string;
@@ -88,6 +90,7 @@ export interface MatchRules {
   overthrowRunsAllowed: boolean;
   penaltyRunsAllowed: boolean;
   lastManBatting: boolean;
+  lastManMode?: LastManMode;
   oneTipOneHandCatch: boolean;
   customRules: CustomRuleItem[];
   rulesConfirmed: boolean;

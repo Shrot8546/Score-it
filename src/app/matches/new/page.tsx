@@ -21,6 +21,7 @@ import { useAppStore } from '@/components/providers/AppStoreProvider';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { WheelPicker } from '@/components/ui/WheelPicker';
 import { cn } from '@/lib/utils';
 
 export default function NewMatchPage() {
@@ -172,55 +173,40 @@ export default function NewMatchPage() {
               </button>
             ))}
           </div>
-
-          {format === 'CUSTOM' && (
-            <div className="mt-2.5 flex items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2">
-              <span className="text-xs font-medium text-zinc-700">Overs</span>
-              <Input
-                type="number"
-                min={1}
-                max={50}
-                value={customOvers}
-                onChange={(e) => setCustomOvers(Math.max(1, parseInt(e.target.value || '1', 10)))}
-                className="w-20 h-8 text-center tabular-nums"
-              />
-            </div>
-          )}
         </div>
 
-        <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <Label className="text-[11px] flex items-center gap-1">
-              <Users className="h-3.5 w-3.5 text-sky-600" /> Players / Team
-            </Label>
-            <Input
-              type="number"
+        {/* Drum Wheel Pickers (Zero keyboard input for Players / Custom Overs) */}
+        <div
+          className={cn(
+            'grid gap-3',
+            format === 'CUSTOM' ? 'grid-cols-2' : 'grid-cols-1'
+          )}
+        >
+          {format === 'CUSTOM' && (
+            <WheelPicker
+              label="Overs"
+              unitLabel="ov"
+              min={1}
+              max={50}
+              value={customOvers}
+              onChange={setCustomOvers}
+            />
+          )}
+
+          <div>
+            {format !== 'CUSTOM' && (
+              <Label className="mb-1.5 text-[11px] flex items-center gap-1">
+                <Users className="h-3.5 w-3.5 text-sky-600" /> Players / Team
+              </Label>
+            )}
+            <WheelPicker
+              label={format === 'CUSTOM' ? 'Players / Team' : 'Squad Size'}
+              unitLabel="pl"
               min={2}
               max={15}
-              aria-label="Custom players per team"
               value={playersPerTeam}
-              onChange={(e) =>
-                setPlayersPerTeam(Math.max(2, Math.min(15, parseInt(e.target.value || '2', 10))))
-              }
-              className="w-16 h-7 text-center text-xs tabular-nums"
+              onChange={setPlayersPerTeam}
             />
-          </div>
-          <div className="grid grid-cols-5 gap-1.5">
-            {[5, 6, 7, 8, 11].map((count) => (
-              <button
-                key={count}
-                type="button"
-                onClick={() => setPlayersPerTeam(count)}
-                className={cn(
-                  'h-9 rounded-lg border text-xs font-bold tabular-nums cursor-pointer',
-                  playersPerTeam === count
-                    ? 'border-black bg-black text-white'
-                    : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400'
-                )}
-              >
-                {count}
-              </button>
-            ))}
           </div>
         </div>
 

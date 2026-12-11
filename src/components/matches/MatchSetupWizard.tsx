@@ -1151,6 +1151,8 @@ export function MatchSetupWizard({ match }: { match: MatchRecord }) {
               teamBPlayers.length,
               draftMatch.playersPerTeam
             )}
+            teamAName={teamA.name}
+            teamBName={teamB.name}
             onChange={handleLocalRulesChange}
           />
 

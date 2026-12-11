@@ -46,6 +46,15 @@ function wedgePath(cx: number, cy: number, rIn: number, rOut: number, startDeg: 
   ].join(' ');
 }
 
+function getShotColor(runs: number, isFour: boolean, isSix: boolean): string {
+  if (isSix || runs === 6) return '#92400E'; // Brown
+  if (isFour || runs === 4) return '#71717A'; // Grey
+  if (runs === 3) return '#16A34A'; // Green
+  if (runs === 2) return '#2563EB'; // Blue
+  if (runs === 1) return '#9333EA'; // Purple
+  return '#52525B';
+}
+
 interface WagonWheelProps {
   deliveries: Delivery[];
   match?: MatchRecord;
@@ -139,15 +148,21 @@ export function WagonWheel({ deliveries, match, title = 'Wagon Wheel & Shot Heat
     <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-sm font-bold text-zinc-900">{title}</h4>
-        <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-          <span className="inline-flex items-center gap-1 text-zinc-500">
-            <span className="h-2 w-2 rounded-full bg-zinc-500" /> 1-3r
+        <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold">
+          <span className="inline-flex items-center gap-1 text-zinc-700">
+            <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: '#9333EA' }} /> 1
           </span>
-          <span className="inline-flex items-center gap-1 text-zinc-800">
-            <span className="h-2 w-2 rounded-full bg-zinc-300" /> 4s
+          <span className="inline-flex items-center gap-1 text-zinc-700">
+            <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: '#2563EB' }} /> 2
           </span>
-          <span className="inline-flex items-center gap-1 text-black">
-            <span className="h-2 w-2 rounded-full bg-white" /> 6s
+          <span className="inline-flex items-center gap-1 text-zinc-700">
+            <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: '#16A34A' }} /> 3
+          </span>
+          <span className="inline-flex items-center gap-1 text-zinc-700">
+            <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: '#71717A' }} /> 4
+          </span>
+          <span className="inline-flex items-center gap-1 text-zinc-700">
+            <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: '#92400E' }} /> 6
           </span>
         </div>
       </div>
@@ -193,7 +208,7 @@ export function WagonWheel({ deliveries, match, title = 'Wagon Wheel & Shot Heat
       )}
 
       {filteredDeliveries.length === 0 ? (
-        <p className="text-xs text-zinc-9500 py-6 text-center">
+        <p className="text-xs text-zinc-500 py-6 text-center">
           No scoring shots recorded for this filter yet.
         </p>
       ) : (
@@ -224,9 +239,9 @@ export function WagonWheel({ deliveries, match, title = 'Wagon Wheel & Shot Heat
                 >
                   <path
                     d={wedgePath(cx, cy, 26, 146, z.startDeg, z.endDeg)}
-                    fill={heat > 0 ? '#FFFFFF' : '#F4F4F5'}
-                    fillOpacity={heat > 0 ? 0.08 + heat * 0.28 : 0.45}
-                    stroke={isSelected ? '#FFFFFF' : '#27272A'}
+                    fill={heat > 0 ? '#E4E4E7' : '#F4F4F5'}
+                    fillOpacity={heat > 0 ? 0.25 + heat * 0.45 : 0.45}
+                    stroke={isSelected ? '#18181B' : '#D4D4D8'}
                     strokeWidth={isSelected ? '2' : '1'}
                   />
                   <text
@@ -248,19 +263,19 @@ export function WagonWheel({ deliveries, match, title = 'Wagon Wheel & Shot Heat
             {shotRays.map((ray) => {
               const end = polar(cx, cy, ray.radius, ray.angle);
               const dim = activeZone !== null && activeZone !== ray.dir;
-              const stroke = ray.isSix ? '#FFFFFF' : ray.isFour ? '#3F3F46' : '#71717A';
+              const stroke = getShotColor(ray.runs, ray.isFour, ray.isSix);
               return (
-                <g key={ray.id} opacity={dim ? 0.18 : 0.9}>
+                <g key={ray.id} opacity={dim ? 0.18 : 0.92}>
                   <line
                     x1={cx}
                     y1={cy}
                     x2={end.x}
                     y2={end.y}
                     stroke={stroke}
-                    strokeWidth={ray.isSix || ray.isFour ? '2' : '1.4'}
+                    strokeWidth={ray.isSix || ray.isFour ? '2.2' : '1.6'}
                     strokeLinecap="round"
                   />
-                  <circle cx={end.x} cy={end.y} r={ray.isSix ? 3.2 : 2.4} fill={stroke} />
+                  <circle cx={end.x} cy={end.y} r={ray.isSix ? 3.4 : 2.6} fill={stroke} />
                 </g>
               );
             })}

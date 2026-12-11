@@ -4,6 +4,7 @@ import {
   computeMatchResult,
   computePlayerCareerStats,
   evaluateDelivery,
+  getBowlerEligibility,
   replayInnings,
 } from '@/lib/cricket/engine';
 import { createDefaultMatchRules, resolveWidePenalty } from '@/lib/cricket/rules';
@@ -442,5 +443,158 @@ describe('Cricket Scoring Engine', () => {
       1
     );
     expect(allOutEarly.nextInnings.status).toBe('completed');
+
+    // Single-team Last Man Standing: allowed for Team A only, not Team B
+    const singleTeamMatch = makeTestMatch();
+    singleTeamMatch.playersPerTeam = 2;
+    singleTeamMatch.rules.lastManBatting = true;
+    singleTeamMatch.rules.lastManMode = 'team_a';
+    singleTeamMatch.rules.maxWickets = 1;
+
+    const teamAWicket = evaluateDelivery(
+      singleTeamMatch.innings[0],
+      {
+        extraType: null,
+        batterRuns: 0,
+        runningRuns: 0,
+        shotDirection: null,
+        isWicket: true,
+        wicket: {
+          dismissedTeamPlayerId: 'tp-a1',
+          dismissalType: 'bowled',
+          fielderTeamPlayerId: null,
+          newBatterTeamPlayerId: null,
+        },
+      },
+      singleTeamMatch.rules,
+      1,
+      'A',
+      2
+    );
+    expect(teamAWicket.nextInnings.status).toBe('in_progress');
+    expect(teamAWicket.nextInnings.currentStrikerId).toBe('tp-a2');
+
+    const teamBWicket = evaluateDelivery(
+      singleTeamMatch.innings[0],
+      {
+        extraType: null,
+        batterRuns: 0,
+        runningRuns: 0,
+        shotDirection: null,
+        isWicket: true,
+        wicket: {
+          dismissedTeamPlayerId: 'tp-a1',
+          dismissalType: 'bowled',
+          fielderTeamPlayerId: null,
+          newBatterTeamPlayerId: null,
+        },
+      },
+      singleTeamMatch.rules,
+      1,
+      'B',
+      2
+    );
+    expect(teamBWicket.nextInnings.status).toBe('completed');
+  });
+
+  it('12. blocks bowling 2 consecutive overs and enforces maxOversPerBowler quota', () => {
+    const match = makeTestMatch();
+    match.rules.maxOvers = 5;
+    match.rules.maxOversPerBowler = 2;
+
+    let inn = match.innings[0];
+    const deliveries: Delivery[] = [];
+
+    // Over 1 bowled by tp-b1
+    for (let i = 1; i <= 6; i++) {
+      const r = evaluateDelivery(
+        inn,
+        { extraType: null, batterRuns: 1, runningRuns: 0, shotDirection: 'cover', isWicket: false },
+        match.rules,
+        i
+      );
+      deliveries.push(r.delivery);
+      inn = r.nextInnings;
+    }
+
+    // Before Over 2: tp-b1 blocked from consecutive over; tp-b2 allowed
+    const b1Over2 = getBowlerEligibility({
+      bowlerId: 'tp-b1',
+      innings: inn,
+      innDeliveries: deliveries,
+      rules: match.rules,
+      bowlingSquadCount: 4,
+    });
+    expect(b1Over2.allowed).toBe(false);
+    expect(b1Over2.bowledLastCompletedOver).toBe(true);
+
+    const b2Over2 = getBowlerEligibility({
+      bowlerId: 'tp-b2',
+      innings: inn,
+      innDeliveries: deliveries,
+      rules: match.rules,
+      bowlingSquadCount: 4,
+    });
+    expect(b2Over2.allowed).toBe(true);
+
+    // Over 2 bowled by tp-b2
+    inn = { ...inn, currentBowlerId: 'tp-b2' };
+    for (let i = 7; i <= 12; i++) {
+      const r = evaluateDelivery(
+        inn,
+        { extraType: null, batterRuns: 0, runningRuns: 0, shotDirection: null, isWicket: false },
+        match.rules,
+        i
+      );
+      deliveries.push(r.delivery);
+      inn = r.nextInnings;
+    }
+
+    // Over 3 bowled by tp-b1 (his 2nd over -> hits maxOversPerBowler = 2)
+    inn = { ...inn, currentBowlerId: 'tp-b1' };
+    for (let i = 13; i <= 18; i++) {
+      const r = evaluateDelivery(
+        inn,
+        { extraType: null, batterRuns: 0, runningRuns: 0, shotDirection: null, isWicket: false },
+        match.rules,
+        i
+      );
+      deliveries.push(r.delivery);
+      inn = r.nextInnings;
+    }
+
+    // Over 4 bowled by tp-b2 (so Over 3 isn't last over for tp-b1)
+    inn = { ...inn, currentBowlerId: 'tp-b2' };
+    for (let i = 19; i <= 24; i++) {
+      const r = evaluateDelivery(
+        inn,
+        { extraType: null, batterRuns: 0, runningRuns: 0, shotDirection: null, isWicket: false },
+        match.rules,
+        i
+      );
+      deliveries.push(r.delivery);
+      inn = r.nextInnings;
+    }
+
+    // Before Over 5: tp-b1 did NOT bowl Over 4, yet is blocked because he hit 2/2 overs!
+    const b1Over5 = getBowlerEligibility({
+      bowlerId: 'tp-b1',
+      innings: inn,
+      innDeliveries: deliveries,
+      rules: match.rules,
+      bowlingSquadCount: 4,
+    });
+    expect(b1Over5.allowed).toBe(false);
+    expect(b1Over5.bowledLastCompletedOver).toBe(false);
+    expect(b1Over5.legalBallsBowled).toBe(12);
+
+    const b3Over5 = getBowlerEligibility({
+      bowlerId: 'tp-b3',
+      innings: inn,
+      innDeliveries: deliveries,
+      rules: match.rules,
+      bowlingSquadCount: 4,
+    });
+    expect(b3Over5.allowed).toBe(true);
   });
 });

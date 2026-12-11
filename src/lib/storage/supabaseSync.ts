@@ -183,6 +183,16 @@ export async function fetchSupabaseState(
 
   const matches: MatchRecord[] = matchesRows.map((m) => {
     const r = rulesByMatchId.get(m.id);
+    const rawCustomRules: MatchRules['customRules'] = Array.isArray(r?.custom_rules)
+      ? (r.custom_rules as MatchRules['customRules'])
+      : [];
+    const sysLmMarker = rawCustomRules.find((item) => item?.id === '__sys_last_man_mode__');
+    const decodedLmMode =
+      sysLmMarker?.title === 'team_a' || sysLmMarker?.title === 'team_b'
+        ? sysLmMarker.title
+        : undefined;
+    const visibleCustomRules = rawCustomRules.filter((item) => item?.id !== '__sys_last_man_mode__');
+
     const rules: MatchRules = r
       ? {
           id: r.id,
@@ -216,8 +226,9 @@ export async function fetchSupabaseState(
           overthrowRunsAllowed: r.overthrow_runs_allowed,
           penaltyRunsAllowed: r.penalty_runs_allowed,
           lastManBatting: r.last_man_batting,
+          lastManMode: decodedLmMode ?? (r.last_man_batting ? 'both' : 'off'),
           oneTipOneHandCatch: r.one_tip_one_hand_catch,
-          customRules: Array.isArray(r.custom_rules) ? r.custom_rules : [],
+          customRules: visibleCustomRules,
           rulesConfirmed: r.rules_confirmed,
         }
       : {

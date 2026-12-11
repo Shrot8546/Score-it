@@ -51,6 +51,7 @@ export function createDefaultMatchRules(
     overthrowRunsAllowed: true,
     penaltyRunsAllowed: true,
     lastManBatting,
+    lastManMode: lastManBatting ? 'both' : 'off',
     oneTipOneHandCatch: false,
     customRules: [],
     rulesConfirmed: false,
@@ -100,7 +101,52 @@ export interface RuleSummarySection {
   items: string[];
 }
 
+export function getLastManMode(
+  rules: Pick<MatchRules, 'lastManBatting' | 'lastManMode'>
+): 'off' | 'both' | 'team_a' | 'team_b' {
+  if (rules.lastManMode) return rules.lastManMode;
+  return rules.lastManBatting ? 'both' : 'off';
+}
+
+export function isLastManAllowedForTeam(
+  rules: Pick<MatchRules, 'lastManBatting' | 'lastManMode'>,
+  battingTeamSide: 'A' | 'B' | null | undefined
+): boolean {
+  const mode = getLastManMode(rules);
+  if (mode === 'off') return false;
+  if (mode === 'both') return true;
+  if (mode === 'team_a') return battingTeamSide === 'A';
+  if (mode === 'team_b') return battingTeamSide === 'B';
+  return false;
+}
+
+export function resolveRulesForBattingTeam(
+  rules: MatchRules,
+  battingTeamSide: 'A' | 'B' | null | undefined,
+  battingSquadCount?: number
+): MatchRules {
+  const mode = getLastManMode(rules);
+  if (mode === 'off' || mode === 'both') return rules;
+  const allowed = isLastManAllowedForTeam(rules, battingTeamSide);
+  const fallbackTeamSize =
+    battingSquadCount && battingSquadCount > 0 ? battingSquadCount : Math.max(2, rules.maxWickets + 1);
+  return {
+    ...rules,
+    lastManBatting: allowed,
+    maxWickets: allowed ? fallbackTeamSize : Math.max(1, fallbackTeamSize - 1),
+  };
+}
+
 export function buildRulesSummary(rules: MatchRules): RuleSummarySection[] {
+  const lmMode = getLastManMode(rules);
+  const lmLabel =
+    lmMode === 'both'
+      ? 'Both Teams'
+      : lmMode === 'team_a'
+        ? 'Single Team (Team A)'
+        : lmMode === 'team_b'
+          ? 'Single Team (Team B)'
+          : 'Off';
   const wideDesc = (() => {
     switch (rules.wideRuleMode) {
       case 'fixed_1':
@@ -151,8 +197,8 @@ export function buildRulesSummary(rules: MatchRules): RuleSummarySection[] {
     {
       category: 'Match & Colony Rules',
       items: [
-        `Max Overs: ${rules.maxOvers}${rules.maxOversPerBowler ? ` • Max ${rules.maxOversPerBowler} ov/bowler` : ''}${rules.powerplayOvers ? ` • PP: ${rules.powerplayOvers} ov` : ''}`,
-        `Max Wickets: ${rules.maxWickets}${rules.lastManBatting ? ' (Last Man Batting ON)' : ''}`,
+        `Overs: ${rules.maxOvers}${rules.maxOversPerBowler ? ` • Max ${rules.maxOversPerBowler} ov/bowler` : ''}${rules.powerplayOvers ? ` • PP: ${rules.powerplayOvers} ov` : ''}`,
+        `Last Man Standing: ${lmLabel}`,
         `Byes: ${rules.byesEnabled ? 'ON' : 'OFF'} • Leg Byes: ${rules.legByesEnabled ? 'ON' : 'OFF'}`,
         `Overthrows: ${rules.overthrowRunsAllowed ? 'ON' : 'OFF'} • Penalty Runs: ${rules.penaltyRunsAllowed ? 'ON' : 'OFF'}`,
         `Retired Hurt: ${rules.retiredHurtAllowed ? 'Allowed' : 'No'} • Retired Out: ${rules.retiredOutAllowed ? 'Allowed' : 'No'}`,
@@ -182,6 +228,7 @@ export function diffMatchRules(prev: MatchRules, next: MatchRules): RuleChangeFi
     { key: 'byesEnabled', label: 'Byes Enabled' },
     { key: 'legByesEnabled', label: 'Leg Byes Enabled' },
     { key: 'lastManBatting', label: 'Last Man Batting' },
+    { key: 'lastManMode', label: 'Last Man Standing' },
     { key: 'oneTipOneHandCatch', label: 'One-Tip-One-Hand Catch' },
     { key: 'customRules', label: 'Custom Colony Rules' },
   ];

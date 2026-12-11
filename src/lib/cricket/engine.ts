@@ -21,7 +21,11 @@ import type {
   TeamPlayer,
   WicketRecord,
 } from '@/types/cricket';
-import { resolveWidePenalty } from '@/lib/cricket/rules';
+import {
+  isLastManAllowedForTeam,
+  resolveRulesForBattingTeam,
+  resolveWidePenalty,
+} from '@/lib/cricket/rules';
 import { calculateRequiredRunRate, calculateRunRate, formatOvers, generateId } from '@/lib/utils';
 
 export const SHOT_DIRECTIONS: Array<{
@@ -77,9 +81,12 @@ export interface ReplayStepResult {
 export function evaluateDelivery(
   innings: Innings,
   input: DeliveryInput,
-  rules: MatchRules,
-  sequenceNumber: number
+  rawRules: MatchRules,
+  sequenceNumber: number,
+  battingTeamSide?: 'A' | 'B' | null,
+  battingSquadCount?: number
 ): { delivery: Delivery; nextInnings: Innings; overJustCompleted: boolean } {
+  const rules = resolveRulesForBattingTeam(rawRules, battingTeamSide, battingSquadCount);
   const strikerId = innings.currentStrikerId;
   const nonStrikerId = innings.currentNonStrikerId;
   const bowlerId = input.bowlerId || innings.currentBowlerId;
@@ -352,7 +359,9 @@ export function replayInnings(
   baseInnings: Innings,
   deliveries: Delivery[],
   rules: MatchRules,
-  ruleChanges: RuleChangeAudit[] = []
+  ruleChanges: RuleChangeAudit[] = [],
+  battingTeamSide?: 'A' | 'B' | null,
+  battingSquadCount?: number
 ): ReplayStepResult {
   const ordered = [...deliveries].sort((a, b) => a.sequenceNumber - b.sequenceNumber);
   const orderedRuleChanges = [...ruleChanges].sort(
@@ -447,7 +456,14 @@ export function replayInnings(
 
     const seqNum = idx + 1;
     const effectiveRules = resolveRulesForSequence(seqNum);
-    const evaluated = evaluateDelivery(state, input, effectiveRules, seqNum);
+    const evaluated = evaluateDelivery(
+      state,
+      input,
+      effectiveRules,
+      seqNum,
+      battingTeamSide,
+      battingSquadCount
+    );
     const preservedDelivery: Delivery = {
       ...evaluated.delivery,
       id: d.id,
@@ -471,6 +487,91 @@ export function replayInnings(
     innings: state,
     deliveries: replayedDeliveries,
     overJustCompleted,
+  };
+}
+
+export interface BowlerEligibilityResult {
+  allowed: boolean;
+  reason: string | null;
+  bowledLastCompletedOver: boolean;
+  legalBallsBowled: number;
+  maxBallsAllowed: number | null;
+}
+
+/**
+ * Returns the bowler ID who completed the immediately preceding over (`currentOverIdx - 1`),
+ * or null if no prior over has been completed in this innings.
+ */
+export function getLastCompletedOverBowlerId(
+  innings: Pick<Innings, 'legalBalls'>,
+  innDeliveries: Delivery[]
+): string | null {
+  if (innings.legalBalls < 6) return null;
+  const currentOverIdx = Math.floor(innings.legalBalls / 6);
+  const prevOverIdx = currentOverIdx - 1;
+  const prevOverDeliveries = innDeliveries
+    .filter((d) => d.isLegalDelivery && d.overNumber === prevOverIdx)
+    .sort((a, b) => a.sequenceNumber - b.sequenceNumber);
+  if (prevOverDeliveries.length > 0) {
+    return prevOverDeliveries[prevOverDeliveries.length - 1].bowlerId;
+  }
+  return null;
+}
+
+/**
+ * Validates whether a bowler is eligible to bowl next:
+ * 1) Cannot bowl two consecutive overs (unless squad only has 1 bowler).
+ * 2) Cannot exceed configured `maxOversPerBowler` (or 1 over in Super Over).
+ */
+export function getBowlerEligibility(params: {
+  bowlerId: string;
+  innings: Pick<Innings, 'legalBalls' | 'isSuperOver'>;
+  innDeliveries: Delivery[];
+  rules: Pick<MatchRules, 'maxOversPerBowler'>;
+  bowlingSquadCount?: number;
+}): BowlerEligibilityResult {
+  const { bowlerId, innings, innDeliveries, rules, bowlingSquadCount = 0 } = params;
+  const legalBallsBowled = innDeliveries.filter(
+    (d) => d.bowlerId === bowlerId && d.isLegalDelivery
+  ).length;
+
+  const lastOverBowlerId = getLastCompletedOverBowlerId(innings, innDeliveries);
+  const bowledLastCompletedOver = lastOverBowlerId === bowlerId;
+
+  const maxOversLimit = innings.isSuperOver ? 1 : rules.maxOversPerBowler;
+  const maxBallsAllowed =
+    maxOversLimit !== null && maxOversLimit !== undefined && maxOversLimit > 0
+      ? maxOversLimit * 6
+      : null;
+
+  const reachedMaxOvers = maxBallsAllowed !== null && legalBallsBowled >= maxBallsAllowed;
+
+  if (bowledLastCompletedOver && bowlingSquadCount !== 1) {
+    return {
+      allowed: false,
+      reason: 'Cannot bowl 2 consecutive overs',
+      bowledLastCompletedOver: true,
+      legalBallsBowled,
+      maxBallsAllowed,
+    };
+  }
+
+  if (reachedMaxOvers) {
+    return {
+      allowed: false,
+      reason: `Max ${maxOversLimit} ov/bowler reached`,
+      bowledLastCompletedOver,
+      legalBallsBowled,
+      maxBallsAllowed,
+    };
+  }
+
+  return {
+    allowed: true,
+    reason: null,
+    bowledLastCompletedOver,
+    legalBallsBowled,
+    maxBallsAllowed,
   };
 }
 
@@ -559,12 +660,12 @@ export function computeMatchResult(match: MatchRecord): MatchResult | null {
 
   if (inn2.totalRuns >= target) {
     const batSquadCount = match.teamPlayers.filter((tp) => tp.teamId === inn2.battingTeamId).length;
+    const lmAllowed = isLastManAllowedForTeam(match.rules, team2?.side);
     const effectiveMaxWickets =
       batSquadCount > 0
-        ? Math.min(
-            match.rules.maxWickets,
-            match.rules.lastManBatting ? batSquadCount : Math.max(1, batSquadCount - 1)
-          )
+        ? lmAllowed
+          ? batSquadCount
+          : Math.max(1, batSquadCount - 1)
         : match.rules.maxWickets;
     const wicketsRemaining = Math.max(1, effectiveMaxWickets - inn2.totalWickets);
     return {

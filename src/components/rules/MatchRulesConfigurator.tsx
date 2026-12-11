@@ -10,8 +10,8 @@ import {
   AlertCircle,
   Sparkles,
 } from 'lucide-react';
-import type { MatchRules, WideRuleMode } from '@/types/cricket';
-import { buildRulesSummary, previewWideSequence } from '@/lib/cricket/rules';
+import type { LastManMode, MatchRules, WideRuleMode } from '@/types/cricket';
+import { buildRulesSummary, getLastManMode, previewWideSequence } from '@/lib/cricket/rules';
 import { cn, generateId } from '@/lib/utils';
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
@@ -22,6 +22,8 @@ import { Badge } from '@/components/ui/badge';
 interface MatchRulesConfiguratorProps {
   rules: MatchRules;
   playersPerTeam: number;
+  teamAName?: string;
+  teamBName?: string;
   onChange: (next: MatchRules) => void;
 }
 
@@ -50,11 +52,27 @@ function RuleSwitchRow({
 export function MatchRulesConfigurator({
   rules,
   playersPerTeam,
+  teamAName,
+  teamBName,
   onChange,
 }: MatchRulesConfiguratorProps) {
   const [openSection, setOpenSection] = useState<'no_ball' | 'wide' | 'other' | null>('wide');
   const [newRuleTitle, setNewRuleTitle] = useState('');
   const [newRuleDesc, setNewRuleDesc] = useState('');
+
+  const lmMode = getLastManMode(rules);
+  const lmTeamALabel = teamAName?.trim() || 'Team A';
+  const lmTeamBLabel = teamBName?.trim() || 'Team B';
+
+  const setLastManStanding = (mode: LastManMode) => {
+    onChange({
+      ...rules,
+      lastManMode: mode,
+      lastManBatting: mode !== 'off',
+      maxWickets:
+        mode === 'both' ? Math.max(1, playersPerTeam) : Math.max(1, playersPerTeam - 1),
+    });
+  };
 
   const update = (patch: Partial<MatchRules>) => {
     onChange({ ...rules, ...patch });
@@ -453,9 +471,21 @@ export function MatchRulesConfigurator({
               <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
                 Section C
               </span>
-              <Badge variant="secondary">{rules.maxOvers} ov</Badge>
-              <Badge variant="secondary">{rules.maxWickets} wkts</Badge>
-              {rules.lastManBatting && <Badge>Last Man</Badge>}
+              {lmMode !== 'off' && (
+                <Badge>
+                  {lmMode === 'both'
+                    ? 'Last Man: Both'
+                    : lmMode === 'team_a'
+                      ? `Last Man: ${lmTeamALabel}`
+                      : `Last Man: ${lmTeamBLabel}`}
+                </Badge>
+              )}
+              {rules.maxOversPerBowler && (
+                <Badge variant="secondary">{rules.maxOversPerBowler} ov/bwl</Badge>
+              )}
+              {rules.powerplayOvers ? (
+                <Badge variant="secondary">PP {rules.powerplayOvers} ov</Badge>
+              ) : null}
               {rules.oneTipOneHandCatch && <Badge variant="amber">1-Tip-1-Hand</Badge>}
             </div>
             <h3 className="text-sm font-semibold text-zinc-900 mt-0.5">
@@ -471,33 +501,7 @@ export function MatchRulesConfigurator({
 
         {openSection === 'other' && (
           <div className="px-4 pb-4 pt-2 border-t border-zinc-200 space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div>
-                <Label className="block mb-1.5">Max Overs</Label>
-                <Input
-                  type="number"
-                  min={1}
-                  max={50}
-                  value={rules.maxOvers}
-                  onChange={(e) =>
-                    update({ maxOvers: Math.max(1, parseInt(e.target.value || '1', 10)) })
-                  }
-                  className="tabular-nums text-center"
-                />
-              </div>
-              <div>
-                <Label className="block mb-1.5">Max Wickets</Label>
-                <Input
-                  type="number"
-                  min={1}
-                  max={15}
-                  value={rules.maxWickets}
-                  onChange={(e) =>
-                    update({ maxWickets: Math.max(1, parseInt(e.target.value || '1', 10)) })
-                  }
-                  className="tabular-nums text-center"
-                />
-              </div>
+            <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <Label className="block mb-1.5">Ov / Bowler</Label>
                 <Input
@@ -537,6 +541,72 @@ export function MatchRulesConfigurator({
             </div>
 
             <div>
+              <Label className="block mb-1.5">Last Man Standing</Label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { id: 'off', label: 'Off' },
+                    { id: 'both', label: 'Both Teams' },
+                    { id: 'single', label: 'Single Team' },
+                  ] as const
+                ).map((opt) => {
+                  const selected =
+                    opt.id === 'single'
+                      ? lmMode === 'team_a' || lmMode === 'team_b'
+                      : lmMode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() =>
+                        setLastManStanding(
+                          opt.id === 'single'
+                            ? lmMode === 'team_b'
+                              ? 'team_b'
+                              : 'team_a'
+                            : opt.id
+                        )
+                      }
+                      className={cn(
+                        'h-9 rounded-xl border text-xs font-semibold cursor-pointer',
+                        selected
+                          ? 'border-black bg-black text-white'
+                          : 'border-zinc-200 bg-white text-zinc-600'
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {(lmMode === 'team_a' || lmMode === 'team_b') && (
+                <div className="grid grid-cols-2 gap-1.5 mt-2">
+                  {(
+                    [
+                      { id: 'team_a', label: lmTeamALabel },
+                      { id: 'team_b', label: lmTeamBLabel },
+                    ] as const
+                  ).map((sideOpt) => (
+                    <button
+                      key={sideOpt.id}
+                      type="button"
+                      onClick={() => setLastManStanding(sideOpt.id)}
+                      className={cn(
+                        'h-8 rounded-lg border text-xs font-semibold truncate px-2 cursor-pointer',
+                        lmMode === sideOpt.id
+                          ? 'border-black bg-zinc-200 text-black'
+                          : 'border-zinc-200 bg-white text-zinc-500'
+                      )}
+                    >
+                      {sideOpt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div>
               <Label className="block mb-1.5">Run-out Rule</Label>
               <div className="grid grid-cols-3 gap-1.5">
                 {(
@@ -564,17 +634,6 @@ export function MatchRulesConfigurator({
             </div>
 
             <div>
-              <RuleSwitchRow
-                label="Last man batting enabled"
-                hint={`Allows the final batter to bat solo (sets max wickets to ${playersPerTeam})`}
-                checked={rules.lastManBatting}
-                onCheckedChange={(v) =>
-                  update({
-                    lastManBatting: v,
-                    maxWickets: v ? playersPerTeam : Math.max(1, playersPerTeam - 1),
-                  })
-                }
-              />
               <RuleSwitchRow
                 label="One-tip one-hand catch"
                 hint="Classic colony rule: one bounce caught cleanly in one hand is out"

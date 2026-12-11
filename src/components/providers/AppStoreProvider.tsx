@@ -45,6 +45,7 @@ import {
   computeMatchResult,
   computePlayerCareerStats,
   evaluateDelivery,
+  getBowlerEligibility,
   replayInnings,
 } from '@/lib/cricket/engine';
 import {
@@ -2954,16 +2955,40 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         if (innings.status === 'completed') throw new Error('Innings is already completed.');
 
         const innDeliveries = match.deliveries.filter((d) => d.inningsId === inningsId);
+        const bowlingSquadCount = match.teamPlayers.filter(
+          (tp) => tp.teamId === innings.bowlingTeamId
+        ).length;
+        const activeBowlerId = input.bowlerId || innings.currentBowlerId;
+        if (activeBowlerId) {
+          const bowlerElig = getBowlerEligibility({
+            bowlerId: activeBowlerId,
+            innings,
+            innDeliveries,
+            rules: match.rules,
+            bowlingSquadCount,
+          });
+          if (!bowlerElig.allowed) {
+            throw new Error(bowlerElig.reason ?? 'Bowler is not eligible for this over.');
+          }
+        }
         const seqNum =
           innDeliveries.length > 0
             ? Math.max(...innDeliveries.map((d) => d.sequenceNumber)) + 1
             : 1;
 
+        const battingTeamSide =
+          match.teams.find((t) => t.id === innings.battingTeamId)?.side ?? null;
+        const battingSquadCount = match.teamPlayers.filter(
+          (tp) => tp.teamId === innings.battingTeamId
+        ).length;
+
         const { delivery, nextInnings, overJustCompleted } = evaluateDelivery(
           innings,
           { ...input, clientMutationId: mutationId },
           match.rules,
-          seqNum
+          seqNum,
+          battingTeamSide,
+          battingSquadCount
         );
 
         // Save immediately to local state + IndexedDB (never blocks on server)
@@ -3022,11 +3047,19 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       const baseInnings = match.innings.find((i) => i.id === inningsId);
       if (!baseInnings) return;
 
+      const battingTeamSide =
+        match.teams.find((t) => t.id === baseInnings.battingTeamId)?.side ?? null;
+      const battingSquadCount = match.teamPlayers.filter(
+        (tp) => tp.teamId === baseInnings.battingTeamId
+      ).length;
+
       const replayed = replayInnings(
         baseInnings,
         targetDeliveries,
         match.rules,
-        match.ruleChanges ?? []
+        match.ruleChanges ?? [],
+        battingTeamSide,
+        battingSquadCount
       );
       const otherDeliveries = match.deliveries.filter((d) => d.inningsId !== inningsId);
 
@@ -3173,11 +3206,18 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
 
         const baseInnings = match.innings.find((i) => i.id === inningsId);
         if (!baseInnings) return;
+        const battingTeamSide =
+          match.teams.find((t) => t.id === baseInnings.battingTeamId)?.side ?? null;
+        const battingSquadCount = match.teamPlayers.filter(
+          (tp) => tp.teamId === baseInnings.battingTeamId
+        ).length;
         const previewReplay = replayInnings(
           baseInnings,
           ordered,
           match.rules,
-          match.ruleChanges ?? []
+          match.ruleChanges ?? [],
+          battingTeamSide,
+          battingSquadCount
         );
         const correctedDelivery = previewReplay.deliveries.find((d) => d.id === deliveryId);
 
@@ -3230,6 +3270,22 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       const match = stateRef.current.matches.find((m) => m.id === matchId);
       if (!match) return;
       assertCanScoreMatchForState(stateRef.current, match, scorerConfigRef.current);
+      const inn = match.innings.find((i) => i.id === inningsId);
+      if (!inn) return;
+      const innDeliveries = match.deliveries.filter((d) => d.inningsId === inningsId);
+      const bowlingSquadCount = match.teamPlayers.filter(
+        (tp) => tp.teamId === inn.bowlingTeamId
+      ).length;
+      const eligibility = getBowlerEligibility({
+        bowlerId,
+        innings: inn,
+        innDeliveries,
+        rules: match.rules,
+        bowlingSquadCount,
+      });
+      if (!eligibility.allowed) {
+        throw new Error(eligibility.reason ?? 'Bowler is not eligible for this over.');
+      }
       commitState((prev) => ({
         ...prev,
         matches: prev.matches.map((m) =>
