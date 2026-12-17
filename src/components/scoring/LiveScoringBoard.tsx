@@ -5,9 +5,12 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   ArrowLeftRight,
+  Check,
   CheckCircle2,
+  ChevronRight,
   Edit3,
   Eye,
+  History,
   RefreshCw,
   RotateCcw,
   ShieldAlert,
@@ -52,6 +55,7 @@ import { ShotDirectionModal } from '@/components/scoring/ShotDirectionModal';
 import { WicketModal } from '@/components/scoring/WicketModal';
 import { ScorecardView } from '@/components/scoring/ScorecardView';
 import { EditDeliveryModal } from '@/components/scoring/EditDeliveryModal';
+import { OpeningLineupPicker } from '@/components/scoring/OpeningLineupPicker';
 import { MatchRulesConfigurator } from '@/components/rules/MatchRulesConfigurator';
 import { SyncSettingsPanel, SyncStatusBadge } from '@/components/sync/SyncPanel';
 import { ScorerAssignmentCard } from '@/components/matches/ScorerAssignmentCard';
@@ -144,6 +148,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
   const [extraSheet, setExtraSheet] = useState<'wide' | 'no_ball' | 'bye' | 'leg_bye' | null>(null);
   const [wicketModalOpen, setWicketModalOpen] = useState(false);
   const [scorecardModalOpen, setScorecardModalOpen] = useState(false);
+  const [latestDeliveriesOpen, setLatestDeliveriesOpen] = useState(false);
   const [editingTarget, setEditingTarget] = useState<Delivery | null>(null);
   const [bowlerPickerOpen, setBowlerPickerOpen] = useState(false);
   const [changeBatterOpen, setChangeBatterOpen] = useState(false);
@@ -178,7 +183,15 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
   }, [match.deliveries, currentInnings]);
 
   const lastDelivery = innDeliveries[innDeliveries.length - 1] ?? null;
-  const lastSixDeliveries = innDeliveries.slice(-6);
+  const currentOverNumber = currentInnings
+    ? currentInnings.status === 'completed'
+      ? Math.max(0, Math.floor(Math.max(0, currentInnings.legalBalls - 1) / 6))
+      : Math.floor(currentInnings.legalBalls / 6)
+    : 0;
+  const currentOverDeliveries = innDeliveries.filter(
+    (d) => d.overNumber === currentOverNumber
+  );
+  const currentOverRuns = currentOverDeliveries.reduce((sum, d) => sum + d.totalRuns, 0);
 
   const tpMap = useMemo(
     () => new Map(match.teamPlayers.map((tp) => [tp.id, tp])),
@@ -385,17 +398,19 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
     }
   };
 
+  const askShotDirection = effectiveRules.shotDirectionEnabled !== false;
+
   const handleRunTap = (runs: number) => {
     if (needsBowlerSelection) {
       setBowlerPickerOpen(true);
       return;
     }
-    if (runs === 0) {
+    if (runs === 0 || !askShotDirection) {
       void submitDelivery({
         extraType: null,
-        batterRuns: 0,
+        batterRuns: runs,
         runningRuns: 0,
-        shotDirection: null,
+        shotDirection: runs === 0 ? null : 'skip',
         isWicket: false,
       });
       return;
@@ -526,16 +541,15 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
 
         {/* Assigned Scorer Banner */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
-          <span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
             Scorer:{' '}
-            <strong className="text-zinc-800">
-              {scorerNames.length > 0 ? scorerNames.join(', ') : 'Admin Only'}
+            <strong className="text-indigo-700">
+              {scorerNames.length > 0 ? scorerNames.join(', ') : 'Admin'}
             </strong>
           </span>
           {!canScore && (
-            <span className="text-zinc-500 font-medium">
-              View-only mode
-            </span>
+            <span className="text-zinc-400 font-medium">View-only</span>
           )}
         </div>
 
@@ -564,11 +578,11 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
           </div>
 
           <div className="text-right tabular-nums space-y-0.5">
-            <p className="text-xs text-zinc-700">
+            <p className="text-xs text-zinc-600">
               CRR <span className="font-bold text-black">{crr.toFixed(2)}</span>
             </p>
             {currentInnings.targetRuns !== null && (
-              <p className="text-xs text-black font-semibold">
+              <p className="text-xs text-emerald-700 font-semibold">
                 Target {currentInnings.targetRuns} • RRR {rrr !== null ? rrr.toFixed(2) : '-'}
               </p>
             )}
@@ -577,50 +591,62 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
 
         {/* Chase Equation / Free Hit Banner */}
         {currentInnings.targetRuns !== null && currentInnings.status === 'in_progress' && (
-          <div className="rounded-xl border border-zinc-300 bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-black flex items-center justify-between tabular-nums">
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs font-semibold text-emerald-950 flex items-center justify-between tabular-nums">
             <span>
               Need {runsNeeded} run{runsNeeded === 1 ? '' : 's'} from {ballsRemaining} ball
               {ballsRemaining === 1 ? '' : 's'}
             </span>
-            <span>vs {scorecard.bowlingTeam.shortName}</span>
+            <span className="text-emerald-700">vs {scorecard.bowlingTeam.shortName}</span>
           </div>
         )}
 
         {currentInnings.freeHitActive && (
-          <div className="rounded-xl border border-black bg-white px-3 py-1.5 text-xs font-bold tracking-wide text-black flex items-center justify-between">
-            <span>FREE HIT ACTIVE</span>
-            <span className="text-[11px] font-medium">Only Run Out allowed</span>
+          <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold tracking-wide text-amber-950 flex items-center justify-between">
+            <span>FREE HIT</span>
+            <span className="text-[11px] font-medium text-amber-800">Run Out only</span>
           </div>
         )}
 
         {/* Active Batters & Bowler Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <div className="rounded-xl border border-zinc-200 bg-white px-3 py-2 flex items-center justify-between gap-2">
-            <div className="min-w-0 space-y-0.5 flex-1">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-black truncate">
-                  {striker?.displayName ?? 'Select Striker'} *
-                </span>
-                <span className="font-bold tabular-nums text-zinc-900 ml-2">
+          <div className="rounded-xl border border-zinc-200 bg-white p-2 flex items-center gap-2">
+            <div className="min-w-0 flex-1 space-y-1.5">
+              {/* Highlighted Active Striker Box (Bright eye-catching box, never dark fill) */}
+              <div className="flex items-center justify-between gap-2 rounded-lg border-2 border-emerald-500 bg-emerald-50/75 px-2.5 py-1.5 shadow-xs">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                  <span className="text-xs font-extrabold text-black truncate">
+                    {striker?.displayName ?? 'Select Striker'}
+                  </span>
+                  <span className="rounded bg-emerald-600 px-1 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white shrink-0">
+                    BAT
+                  </span>
+                </div>
+                <span className="text-xs font-extrabold tabular-nums text-emerald-950 shrink-0">
                   {strikerLine?.runs ?? 0}({strikerLine?.balls ?? 0})
                 </span>
               </div>
-              <div className="flex items-center justify-between text-xs text-zinc-500">
-                <span className="truncate">{nonStriker?.displayName ?? (effectiveRules.lastManBatting ? 'Last Man Solo' : '—')}</span>
+
+              {/* Non-Striker Box */}
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-zinc-50/80 px-2.5 py-1 text-xs">
+                <span className="text-zinc-600 font-medium truncate">
+                  {nonStriker?.displayName ?? (effectiveRules.lastManBatting ? 'Last Man Solo' : '—')}
+                </span>
                 {nonStriker && (
-                  <span className="tabular-nums ml-2">
+                  <span className="tabular-nums font-semibold text-zinc-600 shrink-0">
                     {nonStrikerLine?.runs ?? 0}({nonStrikerLine?.balls ?? 0})
                   </span>
                 )}
               </div>
             </div>
+
             {canScore && currentInnings.status === 'in_progress' && (
-              <div className="flex items-center gap-1 shrink-0">
+              <div className="flex flex-col gap-1 shrink-0">
                 {nonStriker && (
                   <button
                     type="button"
                     onClick={() => void swapStrike(match.id, currentInnings.id)}
-                    className="h-8 w-8 rounded-lg border border-zinc-200 bg-zinc-100 flex items-center justify-center text-zinc-700 hover:text-black cursor-pointer"
+                    className="h-8 w-8 rounded-lg border border-sky-200 bg-sky-50 flex items-center justify-center text-sky-700 hover:bg-sky-100 cursor-pointer"
                     title="Swap Strike"
                     aria-label="Swap Strike"
                   >
@@ -635,12 +661,12 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                       setReplacementBatterId(availableNextBatters[0]?.id ?? '');
                       setChangeBatterOpen(true);
                     }}
-                    className="h-8 px-2 rounded-lg border border-zinc-200 bg-zinc-100 flex items-center gap-1 text-[11px] font-semibold text-zinc-700 hover:text-black cursor-pointer"
+                    className="h-8 w-8 sm:w-auto sm:px-2 rounded-lg border border-amber-200 bg-amber-50 flex items-center justify-center gap-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer"
                     title="Change Batter (Not Out)"
                     aria-label="Change Batter"
                   >
-                    <RefreshCw className="h-3 w-3" />
-                    <span className="hidden xs:inline">Change</span>
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Change</span>
                   </button>
                 )}
               </div>
@@ -657,57 +683,58 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
               'rounded-xl border px-3 py-2 flex items-center justify-between text-left transition-colors',
               canScore ? 'cursor-pointer' : 'cursor-default',
               needsBowlerSelection && canScore
-                ? 'border-black bg-zinc-100'
-                : 'border-zinc-200 bg-white hover:border-zinc-300'
+                ? 'border-2 border-amber-500 bg-amber-50/80'
+                : 'border-indigo-200 bg-indigo-50/35 hover:border-indigo-300'
             )}
           >
             <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-                {canScore && needsBowlerSelection
-                  ? 'Select Next Bowler'
-                  : canScore
-                    ? 'Current Bowler (tap to change)'
-                    : 'Current Bowler'}
+              <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-700">
+                {canScore && needsBowlerSelection ? 'Choose Bowler' : 'Bowler'}
               </p>
-              <p className="text-xs font-semibold text-zinc-900 truncate">
-                {currentBowler?.displayName ?? (canScore ? 'Tap to choose bowler' : 'TBD')}
+              <p className="text-xs font-bold text-black truncate">
+                {currentBowler?.displayName ?? (canScore ? 'Tap to select' : 'TBD')}
               </p>
             </div>
             {bowlerLine && (
-              <span className="text-xs font-bold tabular-nums text-zinc-800 shrink-0 ml-2">
+              <span className="text-xs font-bold tabular-nums text-indigo-950 shrink-0 ml-2">
                 {bowlerLine.wickets}-{bowlerLine.runsConceded} ({bowlerLine.oversDisplay})
               </span>
             )}
           </button>
         </div>
 
-        {/* Last 6 Deliveries Strip */}
+        {/* Current Over Deliveries Strip */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-9500 shrink-0 mr-1">
-            Recent
+          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 shrink-0 mr-1 tabular-nums">
+            Ov {currentOverNumber + 1}
           </span>
-          {lastSixDeliveries.length === 0 ? (
-            <span className="text-xs text-zinc-9500">No balls bowled yet</span>
+          {currentOverDeliveries.length === 0 ? (
+            <span className="text-xs text-zinc-400">New over</span>
           ) : (
-            lastSixDeliveries.map((d) => (
-              <span
-                key={d.id}
-                className={cn(
-                  'h-7 min-w-7 px-2 rounded-full border text-xs font-bold tabular-nums inline-flex items-center justify-center shrink-0',
-                  d.isWicket
-                    ? 'border-red-500/50 bg-red-500/20 text-red-600'
-                    : d.isBoundarySix
-                      ? 'border-black bg-black text-white'
-                      : d.isBoundaryFour
-                        ? 'border-zinc-400 bg-zinc-200 text-black'
-                        : d.extraType
-                          ? 'border-zinc-300 bg-zinc-100 text-zinc-700'
-                          : 'border-zinc-200 bg-white text-zinc-800'
-                )}
-              >
-                {deliveryChipLabel(d)}
+            <>
+              {currentOverDeliveries.map((d) => (
+                <span
+                  key={d.id}
+                  className={cn(
+                    'h-7 min-w-7 px-2 rounded-full border text-xs font-bold tabular-nums inline-flex items-center justify-center shrink-0',
+                    d.isWicket
+                      ? 'border-red-300 bg-red-50 text-red-700'
+                      : d.isBoundarySix
+                        ? 'border-indigo-600 bg-indigo-600 text-white'
+                        : d.isBoundaryFour
+                          ? 'border-sky-300 bg-sky-50 text-sky-900'
+                          : d.extraType
+                            ? 'border-amber-200 bg-amber-50 text-amber-900'
+                            : 'border-zinc-200 bg-white text-zinc-800'
+                  )}
+                >
+                  {deliveryChipLabel(d)}
+                </span>
+              ))}
+              <span className="ml-auto pl-2 text-[11px] font-bold tabular-nums text-zinc-600 shrink-0">
+                {currentOverRuns}r
               </span>
-            ))
+            </>
           )}
         </div>
       </div>
@@ -784,72 +811,16 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
               </p>
             </div>
 
-            <div className="space-y-3">
-              <div>
-                <p className="text-xs font-semibold text-zinc-700 mb-1.5">Opening Striker</p>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {inn2BattingSquad.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => setInn2Striker(p.id)}
-                      className={cn(
-                        'rounded-xl border px-3 py-2 text-xs font-semibold text-left truncate cursor-pointer',
-                        effectiveInn2Striker === p.id
-                          ? 'border-black bg-black text-white'
-                          : 'border-zinc-200 bg-white text-zinc-700'
-                      )}
-                    >
-                      {p.displayName}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <p className="text-xs font-semibold text-zinc-700 mb-1.5">Opening Non-Striker</p>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {inn2BattingSquad
-                    .filter((p) => p.id !== effectiveInn2Striker)
-                    .map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => setInn2NonStriker(p.id)}
-                        className={cn(
-                          'rounded-xl border px-3 py-2 text-xs font-semibold text-left truncate cursor-pointer',
-                          effectiveInn2NonStriker === p.id
-                            ? 'border-black bg-black text-white'
-                            : 'border-zinc-200 bg-white text-zinc-700'
-                        )}
-                      >
-                        {p.displayName}
-                      </button>
-                    ))}
-                </div>
-              </div>
-
-              <div>
-                <p className="text-xs font-semibold text-zinc-700 mb-1.5">Opening Bowler</p>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {inn2BowlingSquad.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => setInn2Bowler(p.id)}
-                      className={cn(
-                        'rounded-xl border px-3 py-2 text-xs font-semibold text-left truncate cursor-pointer',
-                        effectiveInn2Bowler === p.id
-                          ? 'border-black bg-black text-white'
-                          : 'border-zinc-200 bg-white text-zinc-700'
-                      )}
-                    >
-                      {p.displayName}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
+            <OpeningLineupPicker
+              batSquad={inn2BattingSquad}
+              bowlSquad={inn2BowlingSquad}
+              strikerId={effectiveInn2Striker}
+              nonStrikerId={effectiveInn2NonStriker}
+              bowlerId={effectiveInn2Bowler}
+              onStrikerChange={setInn2Striker}
+              onNonStrikerChange={setInn2NonStriker}
+              onBowlerChange={setInn2Bowler}
+            />
 
             <Button type="submit" size="lg" className="w-full">
               <CheckCircle2 className="h-4 w-4" /> Start 2nd Innings
@@ -885,72 +856,16 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
               </p>
             </div>
 
-            <div className="space-y-3">
-              <div>
-                <p className="text-xs font-semibold text-zinc-700 mb-1.5">Opening Striker</p>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {so2BattingSquad.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => setSo2Striker(p.id)}
-                      className={cn(
-                        'rounded-xl border px-3 py-2 text-xs font-semibold text-left truncate cursor-pointer',
-                        effectiveSo2Striker === p.id
-                          ? 'border-black bg-black text-white'
-                          : 'border-zinc-200 bg-white text-zinc-700'
-                      )}
-                    >
-                      {p.displayName}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <p className="text-xs font-semibold text-zinc-700 mb-1.5">Opening Non-Striker</p>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {so2BattingSquad
-                    .filter((p) => p.id !== effectiveSo2Striker)
-                    .map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => setSo2NonStriker(p.id)}
-                        className={cn(
-                          'rounded-xl border px-3 py-2 text-xs font-semibold text-left truncate cursor-pointer',
-                          effectiveSo2NonStriker === p.id
-                            ? 'border-black bg-black text-white'
-                            : 'border-zinc-200 bg-white text-zinc-700'
-                        )}
-                      >
-                        {p.displayName}
-                      </button>
-                    ))}
-                </div>
-              </div>
-
-              <div>
-                <p className="text-xs font-semibold text-zinc-700 mb-1.5">Super Over Bowler</p>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {so2BowlingSquad.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => setSo2Bowler(p.id)}
-                      className={cn(
-                        'rounded-xl border px-3 py-2 text-xs font-semibold text-left truncate cursor-pointer',
-                        effectiveSo2Bowler === p.id
-                          ? 'border-black bg-black text-white'
-                          : 'border-zinc-200 bg-white text-zinc-700'
-                      )}
-                    >
-                      {p.displayName}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
+            <OpeningLineupPicker
+              batSquad={so2BattingSquad}
+              bowlSquad={so2BowlingSquad}
+              strikerId={effectiveSo2Striker}
+              nonStrikerId={effectiveSo2NonStriker}
+              bowlerId={effectiveSo2Bowler}
+              onStrikerChange={setSo2Striker}
+              onNonStrikerChange={setSo2NonStriker}
+              onBowlerChange={setSo2Bowler}
+            />
 
             <Button type="submit" size="lg" className="w-full">
               <Zap className="h-4 w-4" /> Start Super Over Chase
@@ -984,89 +899,51 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
           </div>
         )}
 
-        {/* Ball-by-Ball Log Preview (Current Over) */}
+        {/* Clean One-Tap Trigger to View Latest Deliveries */}
         {innDeliveries.length > 0 && (
-          <div className="rounded-2xl border border-zinc-200 bg-white p-3 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-                Latest Deliveries
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setLatestDeliveriesOpen(true)}
+              className="flex-1 flex items-center justify-between rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-800 hover:border-zinc-300 transition-colors cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2">
+                <History className="h-3.5 w-3.5 text-sky-600" />
+                <span>View Latest Deliveries</span>
+                <span className="rounded-full bg-zinc-100 border border-zinc-200 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-zinc-700">
+                  {innDeliveries.length}
+                </span>
               </span>
-              {canScore && canEditDeliveries && lastDelivery && (
-                <button
-                  type="button"
-                  onClick={openEditLastDelivery}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-700 hover:text-black cursor-pointer"
-                >
-                  <Edit3 className="h-3 w-3 text-amber-600" /> Edit Last
-                </button>
-              )}
-            </div>
-            <div className="space-y-1.5">
-              {innDeliveries
-                .slice(-4)
-                .reverse()
-                .map((d) => {
-                  const st = tpMap.get(d.strikerId)?.displayName ?? 'Batter';
-                  const bw = tpMap.get(d.bowlerId)?.displayName ?? 'Bowler';
-                  const shotLabel =
-                    d.shotDirection && d.shotDirection !== 'skip'
-                      ? SHOT_DIRECTIONS.find((s) => s.id === d.shotDirection)?.label
-                      : null;
-                  return (
-                    <div
-                      key={d.id}
-                      className="flex items-center justify-between text-xs rounded-xl bg-zinc-50 border border-zinc-200 px-3 py-2"
-                    >
-                      <div className="min-w-0 pr-2">
-                        <span className="font-mono text-[11px] text-zinc-500 mr-2">
-                          {d.overNumber}.{d.ballNumber}
-                        </span>
-                        <span className="text-zinc-800 font-medium">
-                          {bw} to {st}
-                        </span>
-                        {shotLabel && (
-                          <span className="text-zinc-500"> • {shotLabel}</span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="font-bold tabular-nums text-black">
-                          {deliveryChipLabel(d)} ({d.totalRuns})
-                        </span>
-                        {canScore && canEditDeliveries && (
-                          <button
-                            type="button"
-                            onClick={() => setEditingTarget(d)}
-                            className="text-zinc-500 hover:text-black p-1 cursor-pointer"
-                            title="Edit this delivery"
-                            aria-label={`Edit delivery ${d.overNumber}.${d.ballNumber}`}
-                          >
-                            <Edit3 className="h-3 w-3 text-amber-600" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-            </div>
+              <ChevronRight className="h-3.5 w-3.5 text-zinc-400" />
+            </button>
+
+            {canScore && canEditDeliveries && lastDelivery && (
+              <button
+                type="button"
+                onClick={openEditLastDelivery}
+                className="h-9 px-3 rounded-xl border border-amber-200 bg-amber-50 text-xs font-semibold text-amber-900 hover:bg-amber-100 inline-flex items-center gap-1 shrink-0 cursor-pointer"
+              >
+                <Edit3 className="h-3 w-3 text-amber-700" /> Edit Last
+              </button>
+            )}
           </div>
         )}
       </div>
 
       {/* Bottom One-Handed Scoring Keypad (Admin / Assigned Scorer Only) or Spectator Bar */}
       {currentInnings.status === 'in_progress' && !canScore && (
-        <div className="sticky bottom-0 z-20 border-t border-zinc-200 bg-white/98 backdrop-blur-md p-3 pb-safe">
+        <div className="sticky bottom-0 z-20 border-t border-zinc-200 bg-white/95 backdrop-blur-md p-3 pb-safe">
           <div className="max-w-2xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="flex items-start gap-2 text-xs">
-              <Eye className="h-4 w-4 text-zinc-700 shrink-0 mt-0.5" />
-              <div>
-                <p className="font-bold text-black">Spectator View Only</p>
-                <p className="text-[11px] text-zinc-500">
-                  Scoring locked. Scorer:{' '}
-                  <span className="text-zinc-800 font-semibold">
-                    {scorerNames.length > 0 ? scorerNames.join(', ') : 'Admin Only'}
-                  </span>
-                </p>
-              </div>
+            <div className="flex items-center gap-2 text-xs">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-100 text-zinc-700 shrink-0">
+                <Eye className="h-4 w-4" />
+              </span>
+              <p className="text-zinc-600 font-medium">
+                <span className="font-bold text-black">Spectator</span> • Scorer:{' '}
+                <span className="text-indigo-700 font-semibold">
+                  {scorerNames.length > 0 ? scorerNames.join(', ') : 'Admin'}
+                </span>
+              </p>
             </div>
             <Button
               type="button"
@@ -1074,14 +951,14 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
               variant="secondary"
               onClick={() => setScorecardModalOpen(true)}
             >
-              <ClipboardList className="h-3.5 w-3.5" /> Full Scorecard & Wheel
+              <ClipboardList className="h-3.5 w-3.5 text-emerald-600" /> Scorecard
             </Button>
           </div>
         </div>
       )}
 
       {currentInnings.status === 'in_progress' && canScore && (
-        <div className="sticky bottom-0 z-20 border-t border-zinc-200 bg-white/98 backdrop-blur-md p-3 pb-safe">
+        <div className="sticky bottom-0 z-20 border-t border-zinc-200 bg-white/95 backdrop-blur-md p-3 pb-safe">
           <div className="max-w-2xl mx-auto space-y-2">
             {/* Primary Runs Grid */}
             <div className="grid grid-cols-3 gap-2">
@@ -1094,9 +971,9 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                   className={cn(
                     'h-14 rounded-2xl border text-xl font-extrabold tabular-nums transition-transform active:scale-95 disabled:opacity-50 cursor-pointer',
                     runs === 6
-                      ? 'border-black bg-black text-white hover:bg-zinc-900'
+                      ? 'border-indigo-700 bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm'
                       : runs === 4
-                        ? 'border-zinc-500 bg-zinc-200 text-black hover:bg-zinc-300'
+                        ? 'border-sky-300 bg-sky-50 text-sky-900 hover:bg-sky-100'
                         : 'border-zinc-200 bg-white text-zinc-900 hover:bg-zinc-100'
                   )}
                 >
@@ -1113,7 +990,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                 onClick={() =>
                   needsBowlerSelection ? setBowlerPickerOpen(true) : setExtraSheet('wide')
                 }
-                className="h-12 rounded-xl border border-zinc-300 bg-zinc-100 text-xs font-bold text-zinc-900 active:scale-95 cursor-pointer"
+                className="h-12 rounded-xl border border-amber-200 bg-amber-50 text-xs font-bold text-amber-900 hover:bg-amber-100 active:scale-95 cursor-pointer"
               >
                 Wide
               </button>
@@ -1123,7 +1000,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                 onClick={() =>
                   needsBowlerSelection ? setBowlerPickerOpen(true) : setExtraSheet('no_ball')
                 }
-                className="h-12 rounded-xl border border-zinc-300 bg-zinc-100 text-xs font-bold text-zinc-900 active:scale-95 cursor-pointer"
+                className="h-12 rounded-xl border border-amber-200 bg-amber-50 text-xs font-bold text-amber-900 hover:bg-amber-100 active:scale-95 cursor-pointer"
               >
                 No-Ball
               </button>
@@ -1133,7 +1010,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                 onClick={() =>
                   needsBowlerSelection ? setBowlerPickerOpen(true) : setExtraSheet('bye')
                 }
-                className="h-12 rounded-xl border border-zinc-200 bg-white text-xs font-bold text-zinc-800 disabled:opacity-35 active:scale-95 cursor-pointer"
+                className="h-12 rounded-xl border border-zinc-200 bg-white text-xs font-bold text-zinc-800 hover:bg-zinc-50 disabled:opacity-35 active:scale-95 cursor-pointer"
               >
                 Bye
               </button>
@@ -1143,7 +1020,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                 onClick={() =>
                   needsBowlerSelection ? setBowlerPickerOpen(true) : setExtraSheet('leg_bye')
                 }
-                className="h-12 rounded-xl border border-zinc-200 bg-white text-xs font-bold text-zinc-800 disabled:opacity-35 active:scale-95 cursor-pointer"
+                className="h-12 rounded-xl border border-zinc-200 bg-white text-xs font-bold text-zinc-800 hover:bg-zinc-50 disabled:opacity-35 active:scale-95 cursor-pointer"
               >
                 Leg Bye
               </button>
@@ -1153,7 +1030,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                 onClick={() =>
                   needsBowlerSelection ? setBowlerPickerOpen(true) : setWicketModalOpen(true)
                 }
-                className="h-12 rounded-xl border border-red-500/50 bg-red-500/20 text-xs font-extrabold text-red-700 active:scale-95 cursor-pointer"
+                className="h-12 rounded-xl border border-red-300 bg-red-50 text-xs font-extrabold text-red-700 hover:bg-red-100 active:scale-95 cursor-pointer"
               >
                 Wicket
               </button>
@@ -1306,6 +1183,16 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                         variant="secondary"
                         onClick={() => {
                           setExtraSheet(null);
+                          if (!askShotDirection) {
+                            void submitDelivery({
+                              extraType: 'no_ball',
+                              batterRuns: r,
+                              runningRuns: 0,
+                              shotDirection: 'skip',
+                              isWicket: false,
+                            });
+                            return;
+                          }
                           setPendingShotInput({
                             label: `NB + ${r}`,
                             input: {
@@ -1681,69 +1568,106 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
       <Dialog open={changeBatterOpen} onOpenChange={setChangeBatterOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Change Batter (Not Out)</DialogTitle>
-            <DialogDescription>
-              Swap out a batter mid-innings without recording a wicket. They remain not out and can return later to resume batting.
-            </DialogDescription>
+            <DialogTitle>Change Batter</DialogTitle>
+            <DialogDescription>Swap active batter without wicket.</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 pt-1">
+          <div className="space-y-3.5 pt-1">
             <div>
-              <Label className="text-xs font-semibold text-zinc-700">Batter Leaving Crease</Label>
+              <Label className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                Leaving Crease
+              </Label>
               <div className="grid grid-cols-2 gap-2 mt-1.5">
                 <button
                   type="button"
                   disabled={!striker}
                   onClick={() => setChangeSlot('striker')}
                   className={cn(
-                    'rounded-xl border px-3 py-2 text-left text-xs font-semibold cursor-pointer',
+                    'rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-all cursor-pointer',
                     changeSlot === 'striker'
-                      ? 'border-black bg-black text-white'
-                      : 'border-zinc-200 bg-white text-zinc-700'
+                      ? 'border-2 border-amber-500 bg-amber-50/80 text-amber-950'
+                      : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300'
                   )}
                 >
-                  <p className="text-[10px] text-zinc-500">Striker</p>
-                  <p className="truncate">{striker?.displayName ?? 'None'}</p>
+                  <span
+                    className={cn(
+                      'inline-block rounded px-1.5 py-0.5 text-[9px] font-bold uppercase',
+                      changeSlot === 'striker'
+                        ? 'bg-amber-600 text-white'
+                        : 'bg-zinc-100 text-zinc-500'
+                    )}
+                  >
+                    Striker
+                  </span>
+                  <p className="mt-1 truncate font-bold text-black">
+                    {striker?.displayName ?? 'None'}
+                  </p>
                 </button>
                 <button
                   type="button"
                   disabled={!nonStriker}
                   onClick={() => setChangeSlot('non_striker')}
                   className={cn(
-                    'rounded-xl border px-3 py-2 text-left text-xs font-semibold cursor-pointer disabled:opacity-40',
+                    'rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-all cursor-pointer disabled:opacity-40',
                     changeSlot === 'non_striker'
-                      ? 'border-black bg-black text-white'
-                      : 'border-zinc-200 bg-white text-zinc-700'
+                      ? 'border-2 border-amber-500 bg-amber-50/80 text-amber-950'
+                      : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300'
                   )}
                 >
-                  <p className="text-[10px] text-zinc-500">Non-Striker</p>
-                  <p className="truncate">{nonStriker?.displayName ?? 'None'}</p>
+                  <span
+                    className={cn(
+                      'inline-block rounded px-1.5 py-0.5 text-[9px] font-bold uppercase',
+                      changeSlot === 'non_striker'
+                        ? 'bg-amber-600 text-white'
+                        : 'bg-zinc-100 text-zinc-500'
+                    )}
+                  >
+                    Non-Striker
+                  </span>
+                  <p className="mt-1 truncate font-bold text-black">
+                    {nonStriker?.displayName ?? 'None'}
+                  </p>
                 </button>
               </div>
             </div>
 
             <div>
-              <Label className="text-xs font-semibold text-zinc-700">Incoming Batter</Label>
-              <div className="space-y-1.5 mt-1.5 max-h-56 overflow-y-auto">
+              <Label className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                Incoming Batter
+              </Label>
+              <div className="space-y-1.5 mt-1.5 max-h-52 overflow-y-auto pr-0.5">
                 {availableNextBatters.map((tp) => {
                   const prevLine = scorecard.batters.find((b) => b.teamPlayerId === tp.id);
+                  const isSelected = replacementBatterId === tp.id;
                   return (
                     <button
                       key={tp.id}
                       type="button"
                       onClick={() => setReplacementBatterId(tp.id)}
                       className={cn(
-                        'w-full flex items-center justify-between rounded-xl border px-3 py-2 text-left text-xs font-semibold cursor-pointer',
-                        replacementBatterId === tp.id
-                          ? 'border-black bg-black text-white'
-                          : 'border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-100'
+                        'w-full flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors cursor-pointer',
+                        isSelected
+                          ? 'border-2 border-emerald-500 bg-emerald-50/80 text-emerald-950'
+                          : 'border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50'
                       )}
                     >
-                      <span>{tp.displayName}</span>
-                      <span className="text-[11px] text-zinc-500">
-                        {prevLine
-                          ? `Returning • ${prevLine.runs}(${prevLine.balls})`
-                          : 'Yet to bat'}
-                      </span>
+                      <span className="truncate font-bold">{tp.displayName}</span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span
+                          className={cn(
+                            'text-[10px] tabular-nums',
+                            isSelected ? 'text-emerald-800 font-semibold' : 'text-zinc-500'
+                          )}
+                        >
+                          {prevLine
+                            ? `${prevLine.runs}(${prevLine.balls})`
+                            : 'Ready'}
+                        </span>
+                        {isSelected && (
+                          <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-white">
+                            <Check className="h-2.5 w-2.5 stroke-[3]" />
+                          </span>
+                        )}
+                      </div>
                     </button>
                   );
                 })}
@@ -1780,6 +1704,84 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                 Swap Batter
               </Button>
             </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Latest Deliveries Drawer / Modal */}
+      <Dialog open={latestDeliveriesOpen} onOpenChange={setLatestDeliveriesOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center justify-between pr-6">
+              <span>Latest Deliveries</span>
+              <Badge variant="sky">{innDeliveries.length} balls</Badge>
+            </DialogTitle>
+            <DialogDescription>
+              Tap Edit on any ball to correct it.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="max-h-[60dvh] overflow-y-auto space-y-1.5 pr-0.5">
+            {[...innDeliveries].reverse().map((d) => {
+              const st = tpMap.get(d.strikerId)?.displayName ?? 'Batter';
+              const bw = tpMap.get(d.bowlerId)?.displayName ?? 'Bowler';
+              const shotLabel =
+                d.shotDirection && d.shotDirection !== 'skip'
+                  ? SHOT_DIRECTIONS.find((s) => s.id === d.shotDirection)?.label
+                  : null;
+              return (
+                <div
+                  key={d.id}
+                  className="flex items-center justify-between gap-2 text-xs rounded-xl bg-zinc-50 border border-zinc-200 px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-[11px] font-semibold text-zinc-500">
+                        {d.overNumber}.{d.ballNumber}
+                      </span>
+                      <span className="text-black font-semibold truncate">
+                        {bw} → {st}
+                      </span>
+                    </div>
+                    {shotLabel && (
+                      <p className="text-[10px] text-zinc-500 mt-0.5">{shotLabel}</p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span
+                      className={cn(
+                        'h-6 min-w-6 px-2 rounded-full border text-[11px] font-bold tabular-nums inline-flex items-center justify-center',
+                        d.isWicket
+                          ? 'border-red-300 bg-red-50 text-red-700'
+                          : d.isBoundarySix
+                            ? 'border-indigo-600 bg-indigo-600 text-white'
+                            : d.isBoundaryFour
+                              ? 'border-sky-300 bg-sky-50 text-sky-900'
+                              : d.extraType
+                                ? 'border-amber-200 bg-amber-50 text-amber-900'
+                                : 'border-zinc-200 bg-white text-zinc-800'
+                      )}
+                    >
+                      {deliveryChipLabel(d)}
+                    </span>
+                    {canScore && canEditDeliveries && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLatestDeliveriesOpen(false);
+                          setEditingTarget(d);
+                        }}
+                        className="h-7 w-7 rounded-lg border border-amber-200 bg-amber-50 flex items-center justify-center text-amber-700 hover:bg-amber-100 cursor-pointer"
+                        title="Edit delivery"
+                        aria-label={`Edit delivery ${d.overNumber}.${d.ballNumber}`}
+                      >
+                        <Edit3 className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </DialogContent>
       </Dialog>

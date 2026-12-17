@@ -43,9 +43,9 @@ import { cn, generateId, nextUidNumber, normalizePhone } from '@/lib/utils';
 import { useAppStore } from '@/components/providers/AppStoreProvider';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { PlayerSelectorPanel } from '@/components/players/PlayerSelectorPanel';
+import { OpeningLineupPicker } from '@/components/scoring/OpeningLineupPicker';
 import {
   MatchRulesConfigurator,
   MatchRulesSummaryCard,
@@ -60,11 +60,11 @@ import {
 
 type SetupStep = MatchSetupStepId;
 
-const STEPS: Array<{ id: SetupStep; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-  { id: 'players', label: '1. Players', icon: Users },
-  { id: 'teams', label: '2. Teams', icon: ArrowLeftRight },
-  { id: 'toss_rules', label: '3. Toss & Rules', icon: SlidersHorizontal },
-  { id: 'confirm', label: '4. Confirm', icon: CheckCircle2 },
+const STEPS: Array<{ id: SetupStep; label: string; icon: React.ComponentType<{ className?: string }>; color: string }> = [
+  { id: 'players', label: 'Players', icon: Users, color: 'text-sky-600' },
+  { id: 'teams', label: 'Teams', icon: ArrowLeftRight, color: 'text-indigo-600' },
+  { id: 'toss_rules', label: 'Rules', icon: SlidersHorizontal, color: 'text-violet-600' },
+  { id: 'confirm', label: 'Start', icon: CheckCircle2, color: 'text-emerald-600' },
 ];
 
 export function MatchSetupWizard({ match }: { match: MatchRecord }) {
@@ -743,7 +743,7 @@ export function MatchSetupWizard({ match }: { match: MatchRecord }) {
   return (
     <div className="space-y-4">
       {/* Stepper Bar */}
-      <div className="grid grid-cols-4 gap-1.5 rounded-2xl border border-zinc-200 bg-white p-1.5">
+      <div className="grid grid-cols-4 gap-1.5 rounded-2xl border border-zinc-200 bg-zinc-50/80 p-1.5">
         {STEPS.map((s) => {
           const Icon = s.icon;
           const active = step === s.id;
@@ -756,13 +756,13 @@ export function MatchSetupWizard({ match }: { match: MatchRecord }) {
                 setStep(s.id);
               }}
               className={cn(
-                'flex flex-col sm:flex-row items-center justify-center gap-1 rounded-xl py-2 px-1.5 text-[11px] font-semibold transition-colors cursor-pointer',
+                'flex flex-col sm:flex-row items-center justify-center gap-1 rounded-xl py-2 px-1.5 text-[11px] font-semibold transition-all cursor-pointer',
                 active
-                  ? 'bg-black text-white'
-                  : 'text-zinc-500 hover:text-zinc-800'
+                  ? 'bg-black text-white shadow-sm'
+                  : 'text-zinc-500 hover:text-zinc-900 hover:bg-white'
               )}
             >
-              <Icon className="h-3.5 w-3.5 shrink-0" />
+              <Icon className={cn('h-3.5 w-3.5 shrink-0', active ? 'text-white' : s.color)} />
               <span className="truncate">{s.label}</span>
             </button>
           );
@@ -779,8 +779,8 @@ export function MatchSetupWizard({ match }: { match: MatchRecord }) {
       {step === 'players' && (
         <div className="space-y-4">
           {loadingRoster && (
-            <div className="rounded-xl border border-zinc-200 bg-zinc-100 px-3 py-2 text-[11px] text-zinc-500">
-              Syncing latest player roster…
+            <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-[11px] font-medium text-sky-800">
+              Syncing roster…
             </div>
           )}
           <PlayerSelectorPanel
@@ -861,26 +861,26 @@ export function MatchSetupWizard({ match }: { match: MatchRecord }) {
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="secondary" className="flex-1" onClick={handleAutoBalance}>
-              <Sparkles className="h-4 w-4 text-zinc-700" /> Auto-Balance Teams
+              <Sparkles className="h-4 w-4 text-indigo-600" /> Auto-Balance
             </Button>
             <Button type="button" variant="outline" className="flex-1" onClick={handleRandomSplit}>
-              <Shuffle className="h-4 w-4" /> Random Split
+              <Shuffle className="h-4 w-4 text-amber-600" /> Random
             </Button>
           </div>
 
           {teamAPlayers.length > 0 && teamBPlayers.length > 0 && (
-            <div className="rounded-xl border border-zinc-200 bg-zinc-100 px-3.5 py-2.5 flex items-center justify-between text-xs">
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 flex items-center justify-between text-xs">
               <div>
-                <span className="text-zinc-500">{teamAName}: </span>
+                <span className="text-sky-700 font-medium">{teamAName}: </span>
                 <strong className="text-black tabular-nums">
                   {teamBalanceStats.teamAAvg}/100
                 </strong>
               </div>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-9500">
-                Smart Balance (New = 50)
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                Avg Balance
               </span>
               <div>
-                <span className="text-zinc-500">{teamBName}: </span>
+                <span className="text-emerald-700 font-medium">{teamBName}: </span>
                 <strong className="text-zinc-800 tabular-nums">
                   {teamBalanceStats.teamBAvg}/100
                 </strong>
@@ -947,22 +947,27 @@ export function MatchSetupWizard({ match }: { match: MatchRecord }) {
             ].map((col) => (
               <div
                 key={col.side}
-                className="rounded-2xl border border-zinc-200 bg-white p-3.5 space-y-3"
+                className={cn(
+                  'rounded-2xl border p-3.5 space-y-3',
+                  col.side === 'A'
+                    ? 'border-sky-200 bg-sky-50/25'
+                    : 'border-emerald-200 bg-emerald-50/25'
+                )}
               >
                 <div className="flex items-center justify-between gap-2">
                   <Input
                     value={col.name}
                     onChange={(e) => handleTeamNameChange(col.side, e.target.value)}
-                    className="h-9 font-semibold"
+                    className="h-9 font-semibold bg-white"
                     aria-label={`Team ${col.side} name`}
                   />
-                  <Badge variant={col.side === 'A' ? 'default' : 'secondary'}>
-                    {col.players.length} players
+                  <Badge variant={col.side === 'A' ? 'sky' : 'emerald'}>
+                    {col.players.length}
                   </Badge>
                 </div>
 
                 {col.players.length === 0 ? (
-                  <p className="text-xs text-zinc-9500 py-4 text-center">No players in {col.name} yet.</p>
+                  <p className="text-xs text-zinc-500 py-4 text-center">No players yet.</p>
                 ) : (
                   <div className="space-y-1.5">
                     {col.players.map((tp) => {
@@ -1210,40 +1215,45 @@ export function MatchSetupWizard({ match }: { match: MatchRecord }) {
       {step === 'confirm' && (
         <div className="space-y-4">
           {/* Format & Attendance Stats */}
-          <div className="rounded-2xl border border-zinc-200 bg-white p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-            <div>
-              <p className="text-[11px] text-zinc-500">Format</p>
+          <div className="rounded-2xl border border-zinc-200 bg-dot-subtle bg-white p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+            <div className="rounded-xl bg-zinc-50 p-2">
+              <p className="text-[10px] uppercase tracking-wider text-zinc-500">Format</p>
               <p className="text-sm font-bold text-black">
                 {draftMatch.format} ({draftMatch.rules.maxOvers} ov)
               </p>
             </div>
-            <div>
-              <p className="text-[11px] text-zinc-500">Innings</p>
-              <p className="text-sm font-bold text-black">{draftMatch.totalInnings}</p>
+            <div className="rounded-xl bg-indigo-50/60 p-2">
+              <p className="text-[10px] uppercase tracking-wider text-indigo-700">Innings</p>
+              <p className="text-sm font-bold text-indigo-950">{draftMatch.totalInnings}</p>
             </div>
-            <div>
-              <p className="text-[11px] text-zinc-500">Registered</p>
-              <p className="text-sm font-bold text-black">{registeredCount}</p>
+            <div className="rounded-xl bg-emerald-50/60 p-2">
+              <p className="text-[10px] uppercase tracking-wider text-emerald-700">Registered</p>
+              <p className="text-sm font-bold text-emerald-950">{registeredCount}</p>
             </div>
-            <div>
-              <p className="text-[11px] text-zinc-500">Guests</p>
-              <p className="text-sm font-bold text-zinc-700">{guestCount}</p>
+            <div className="rounded-xl bg-amber-50/60 p-2">
+              <p className="text-[10px] uppercase tracking-wider text-amber-700">Guests</p>
+              <p className="text-sm font-bold text-amber-950">{guestCount}</p>
             </div>
           </div>
 
           {/* Team Lineups & Captains */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {[
-              { team: teamA, players: teamAPlayers },
-              { team: teamB, players: teamBPlayers },
-            ].map(({ team, players }) => (
+              { side: 'A' as const, team: teamA, players: teamAPlayers },
+              { side: 'B' as const, team: teamB, players: teamBPlayers },
+            ].map(({ side, team, players }) => (
               <div
                 key={team.id}
-                className="rounded-2xl border border-zinc-200 bg-white p-3.5 space-y-2"
+                className={cn(
+                  'rounded-2xl border p-3.5 space-y-2',
+                  side === 'A'
+                    ? 'border-sky-200 bg-sky-50/25'
+                    : 'border-emerald-200 bg-emerald-50/25'
+                )}
               >
                 <div className="flex items-center justify-between">
                   <h4 className="text-sm font-bold text-black">{team.name}</h4>
-                  <Badge variant="secondary">{players.length} players</Badge>
+                  <Badge variant={side === 'A' ? 'sky' : 'emerald'}>{players.length}</Badge>
                 </div>
                 <ul className="space-y-1 text-xs text-zinc-700">
                   {players.map((p) => (
@@ -1304,78 +1314,24 @@ export function MatchSetupWizard({ match }: { match: MatchRecord }) {
       <Dialog open={openersModal} onOpenChange={setOpenersModal}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Select Opening Lineup</DialogTitle>
+            <DialogTitle>Opening Lineup</DialogTitle>
             <DialogDescription>
               {draftMatch.teams.find((t) => t.id === firstInningsTeams.battingTeamId)?.name} bats first.
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleConfirmStartMatch} className="space-y-3 mt-2">
-            <div>
-              <Label className="block mb-1.5">Opening Striker</Label>
-              <div className="grid grid-cols-2 gap-1.5 max-h-28 overflow-y-auto">
-                {firstBatSquad.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => setStrikerId(p.id)}
-                    className={cn(
-                      'rounded-xl border px-3 py-2 text-left text-xs font-semibold truncate cursor-pointer',
-                      strikerId === p.id
-                        ? 'border-black bg-black text-white'
-                        : 'border-zinc-200 bg-white text-zinc-700'
-                    )}
-                  >
-                    {p.displayName}
-                  </button>
-                ))}
-              </div>
-            </div>
+          <form onSubmit={handleConfirmStartMatch} className="space-y-4 mt-1">
+            <OpeningLineupPicker
+              batSquad={firstBatSquad}
+              bowlSquad={firstBowlSquad}
+              strikerId={strikerId}
+              nonStrikerId={nonStrikerId}
+              bowlerId={bowlerId}
+              onStrikerChange={setStrikerId}
+              onNonStrikerChange={setNonStrikerId}
+              onBowlerChange={setBowlerId}
+            />
 
-            <div>
-              <Label className="block mb-1.5">Opening Non-Striker</Label>
-              <div className="grid grid-cols-2 gap-1.5 max-h-28 overflow-y-auto">
-                {firstBatSquad
-                  .filter((p) => p.id !== strikerId)
-                  .map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => setNonStrikerId(p.id)}
-                      className={cn(
-                        'rounded-xl border px-3 py-2 text-left text-xs font-semibold truncate cursor-pointer',
-                        nonStrikerId === p.id
-                          ? 'border-black bg-black text-white'
-                          : 'border-zinc-200 bg-white text-zinc-700'
-                      )}
-                    >
-                      {p.displayName}
-                    </button>
-                  ))}
-              </div>
-            </div>
-
-            <div>
-              <Label className="block mb-1.5">Opening Bowler</Label>
-              <div className="grid grid-cols-2 gap-1.5 max-h-28 overflow-y-auto">
-                {firstBowlSquad.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => setBowlerId(p.id)}
-                    className={cn(
-                      'rounded-xl border px-3 py-2 text-left text-xs font-semibold truncate cursor-pointer',
-                      bowlerId === p.id
-                        ? 'border-black bg-black text-white'
-                        : 'border-zinc-200 bg-white text-zinc-700'
-                    )}
-                  >
-                    {p.displayName}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex gap-2 pt-2">
+            <div className="flex gap-2 pt-1">
               <Button
                 type="button"
                 variant="outline"
@@ -1386,7 +1342,7 @@ export function MatchSetupWizard({ match }: { match: MatchRecord }) {
                 Cancel
               </Button>
               <Button type="submit" className="flex-1" disabled={submitting}>
-                {submitting ? 'Starting Match…' : 'Begin 1st Innings'}
+                {submitting ? 'Starting…' : 'Begin 1st Innings'}
               </Button>
             </div>
           </form>

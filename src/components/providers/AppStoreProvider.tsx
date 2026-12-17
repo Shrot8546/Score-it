@@ -195,6 +195,7 @@ interface AppStoreContextValue {
     oversPerInnings: number;
     playersPerTeam: number;
     totalInnings: 1 | 2;
+    shotDirectionEnabled?: boolean;
   }) => Promise<string>;
   deleteMatch: (matchId: string, pin: string) => Promise<void>;
   updateMatchMeta: (
@@ -2100,6 +2101,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       oversPerInnings: number;
       playersPerTeam: number;
       totalInnings: 1 | 2;
+      shotDirectionEnabled?: boolean;
     }) => {
       const actor = assertIsAdminForState(stateRef.current);
       const matchId = generateId();
@@ -2108,7 +2110,8 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         matchId,
         params.oversPerInnings,
         params.playersPerTeam,
-        false
+        false,
+        params.shotDirectionEnabled ?? true
       );
       const teamA: Team = {
         id: generateId(),

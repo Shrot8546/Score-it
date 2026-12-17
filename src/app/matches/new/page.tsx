@@ -9,6 +9,7 @@ import {
   ArrowRight,
   Lock,
   ShieldAlert,
+  Target,
   Timer,
   Trophy,
   UserCog,
@@ -34,6 +35,7 @@ export default function NewMatchPage() {
   const [customOvers, setCustomOvers] = useState(8);
   const [playersPerTeam, setPlayersPerTeam] = useState(7);
   const [totalInnings, setTotalInnings] = useState<1 | 2>(2);
+  const [shotDirectionEnabled, setShotDirectionEnabled] = useState(true);
   const [creating, setCreating] = useState(false);
   const creatingRef = useRef(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -83,6 +85,7 @@ export default function NewMatchPage() {
         oversPerInnings: Math.max(1, oversPerInnings),
         playersPerTeam: Math.max(2, playersPerTeam),
         totalInnings,
+        shotDirectionEnabled,
       });
       router.push(`/matches/${id}`);
     } catch (err) {
@@ -226,6 +229,34 @@ export default function NewMatchPage() {
               {inn === 2 ? '2 Innings' : '1 Inning'}
             </button>
           ))}
+        </div>
+
+        {/* Shot Direction Toggle at Match Start */}
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-zinc-50/70 px-3 py-2">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-800">
+            <Target className="h-3.5 w-3.5 text-emerald-600" />
+            Shot Direction
+          </span>
+          <div className="grid grid-cols-2 gap-1">
+            {[
+              { id: true, label: 'Keep' },
+              { id: false, label: 'Skip' },
+            ].map((opt) => (
+              <button
+                key={String(opt.id)}
+                type="button"
+                onClick={() => setShotDirectionEnabled(opt.id)}
+                className={cn(
+                  'h-7 px-3 rounded-md border text-[11px] font-bold transition-colors cursor-pointer',
+                  shotDirectionEnabled === opt.id
+                    ? 'border-emerald-600 bg-emerald-600 text-white'
+                    : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300'
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {errorMsg && (

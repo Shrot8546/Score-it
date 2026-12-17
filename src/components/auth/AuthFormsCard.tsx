@@ -123,29 +123,26 @@ export function AuthFormsCard() {
         }}
       >
         <TabsList>
-          <TabsTrigger value="signin">Sign In (PIN)</TabsTrigger>
+          <TabsTrigger value="signin">Sign In</TabsTrigger>
           <TabsTrigger value="signup">Sign Up</TabsTrigger>
-          <TabsTrigger value="admin">Admin Login</TabsTrigger>
+          <TabsTrigger value="admin">Admin</TabsTrigger>
         </TabsList>
 
         {/* TAB 1: RETURNING PLAYER SIGN IN */}
         <TabsContent value="signin" className="space-y-3 pt-1">
-          <div className="flex items-center gap-2">
-            <KeyRound className="h-4 w-4 text-black" />
-            <h2 className="text-sm font-bold text-black">
-              {forgotMode ? 'Request Admin PIN Reset' : 'Sign In with Mobile & 4-Digit PIN'}
-            </h2>
-          </div>
-          <p className="text-[11px] text-zinc-600">
-            {forgotMode
-              ? 'Enter your registered mobile number to ask Admin to reset your PIN back to default 1234.'
-              : 'Added by Admin? Default PIN is '}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <KeyRound className="h-4 w-4 text-amber-600" />
+              <h2 className="text-sm font-bold text-black">
+                {forgotMode ? 'Reset PIN' : 'Mobile + PIN'}
+              </h2>
+            </div>
             {!forgotMode && (
-              <>
-                <strong className="text-black">1234</strong> — change it inside Profile after signing in.
-              </>
+              <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                Default: 1234
+              </span>
             )}
-          </p>
+          </div>
           {forgotMode ? (
             <form
               onSubmit={async (e) => {
@@ -246,8 +243,8 @@ export function AuthFormsCard() {
         {/* TAB 2: INSTANT SIGN UP */}
         <TabsContent value="signup" className="space-y-3 pt-1">
           <div className="flex items-center gap-2">
-            <UserPlus className="h-4 w-4 text-black" />
-            <h2 className="text-sm font-bold text-black">Create Player Account</h2>
+            <UserPlus className="h-4 w-4 text-sky-600" />
+            <h2 className="text-sm font-bold text-black">New Player</h2>
           </div>
 
           <form onSubmit={(e) => void handleDirectSignUp(e)} className="space-y-3">

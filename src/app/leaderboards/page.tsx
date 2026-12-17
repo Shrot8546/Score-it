@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { Award, BarChart3, Flame, Shield, Star } from 'lucide-react';
 import { useAppStore } from '@/components/providers/AppStoreProvider';
 import { computePlayerCareerStats } from '@/lib/cricket/engine';
 import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 
 type TimeFilter = 'all' | 'year' | '30d' | 'last5' | 'last10';
@@ -45,7 +46,19 @@ const CATEGORIES: Array<{
 export default function LeaderboardsPage() {
   const { state } = useAppStore();
   const [timeFilter, setTimeFilter] = useState<TimeFilter>('all');
+  const [group, setGroup] = useState<'Batting' | 'Bowling' | 'Fielding' | 'MVP'>('Batting');
   const [category, setCategory] = useState<LeaderboardCategory>('runs');
+
+  const groupCategories = useMemo(
+    () => CATEGORIES.filter((c) => c.group === group),
+    [group]
+  );
+
+  const handleGroupChange = (nextGroup: 'Batting' | 'Bowling' | 'Fielding' | 'MVP') => {
+    setGroup(nextGroup);
+    const first = CATEGORIES.find((c) => c.group === nextGroup);
+    if (first) setCategory(first.id);
+  };
 
   const filteredMatches = useMemo(() => {
     const sorted = [...state.matches].sort(
@@ -161,15 +174,37 @@ export default function LeaderboardsPage() {
         </Badge>
       </div>
 
-      {/* Time / Match Scope Filters */}
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
+      {/* Categorized Group Tabs */}
+      <Tabs value={group} onValueChange={(v) => handleGroupChange(v as typeof group)}>
+        <TabsList className="grid w-full grid-cols-4">
+          <TabsTrigger value="Batting">
+            <Flame className="h-3.5 w-3.5 text-orange-500" />
+            Bat
+          </TabsTrigger>
+          <TabsTrigger value="Bowling">
+            <Award className="h-3.5 w-3.5 text-emerald-600" />
+            Bowl
+          </TabsTrigger>
+          <TabsTrigger value="Fielding">
+            <Shield className="h-3.5 w-3.5 text-sky-600" />
+            Field
+          </TabsTrigger>
+          <TabsTrigger value="MVP">
+            <Star className="h-3.5 w-3.5 text-amber-500" />
+            MVP
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      {/* Time Scope Pills */}
+      <div className="flex gap-1.5 overflow-x-auto pb-0.5">
         {(
           [
             { id: 'all', label: 'All-time' },
-            { id: 'year', label: 'This Year' },
-            { id: '30d', label: 'Last 30 Days' },
-            { id: 'last5', label: 'Last 5 Matches' },
-            { id: 'last10', label: 'Last 10 Matches' },
+            { id: 'year', label: 'Year' },
+            { id: '30d', label: '30d' },
+            { id: 'last5', label: 'Last 5' },
+            { id: 'last10', label: 'Last 10' },
           ] as Array<{ id: TimeFilter; label: string }>
         ).map((f) => (
           <button
@@ -177,7 +212,7 @@ export default function LeaderboardsPage() {
             type="button"
             onClick={() => setTimeFilter(f.id)}
             className={cn(
-              'rounded-full border px-3 py-1.5 text-xs font-semibold shrink-0 transition-colors cursor-pointer',
+              'rounded-full border px-3 py-1 text-[11px] font-semibold shrink-0 transition-colors cursor-pointer',
               timeFilter === f.id
                 ? 'border-black bg-black text-white'
                 : 'border-zinc-200 bg-white text-zinc-500 hover:text-zinc-800'
@@ -188,74 +223,64 @@ export default function LeaderboardsPage() {
         ))}
       </div>
 
-      {/* Category Chips */}
-      <div className="flex flex-wrap gap-1.5">
-        {CATEGORIES.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            onClick={() => setCategory(c.id)}
-            className={cn(
-              'rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1',
-              category === c.id
-                ? 'border-black bg-black text-white'
-                : 'border-zinc-200 bg-white text-zinc-500 hover:text-zinc-800'
-            )}
-          >
-            {c.group === 'Batting' && (
-              <Flame className={cn('h-3 w-3', category === c.id ? 'text-orange-400' : 'text-orange-600')} />
-            )}
-            {c.group === 'Bowling' && (
-              <Award className={cn('h-3 w-3', category === c.id ? 'text-emerald-400' : 'text-emerald-600')} />
-            )}
-            {c.group === 'Fielding' && (
-              <Shield className={cn('h-3 w-3', category === c.id ? 'text-sky-400' : 'text-sky-600')} />
-            )}
-            {c.group === 'MVP' && (
-              <Star className={cn('h-3 w-3', category === c.id ? 'text-amber-400' : 'text-amber-500')} />
-            )}
-            <span>{c.label}</span>
-          </button>
-        ))}
-      </div>
+      {/* Sub-category Pills (Hidden when group has 1 stat) */}
+      {groupCategories.length > 1 && (
+        <div className="flex flex-wrap gap-1.5">
+          {groupCategories.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => setCategory(c.id)}
+              className={cn(
+                'rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer',
+                category === c.id
+                  ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
+                  : 'border-zinc-200 bg-white text-zinc-600 hover:text-black'
+              )}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+      )}
 
-      {/* Qualification Rule Banner */}
-      <div className="rounded-xl border border-zinc-200 bg-zinc-100 px-3.5 py-2 flex items-center justify-between text-xs">
-        <span className="font-semibold text-zinc-800">{activeCatMeta.label}</span>
-        <span className="text-zinc-500">Qualification: {activeCatMeta.qualificationNote}</span>
+      {/* Compact Metric Header */}
+      <div className="flex items-center justify-between px-1 text-[11px]">
+        <span className="font-bold text-black">{activeCatMeta.label}</span>
+        <span className="text-zinc-500">{activeCatMeta.qualificationNote}</span>
       </div>
 
       {/* Ranked Table */}
-      <div className="rounded-2xl border border-zinc-200 bg-white divide-y divide-zinc-200 overflow-hidden">
+      <div className="rounded-2xl border border-zinc-200/90 bg-white divide-y divide-zinc-100 overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
         {ranked.length === 0 ? (
           <p className="p-8 text-center text-xs text-zinc-500">
-            No players meet the qualification threshold ({activeCatMeta.qualificationNote}) for this filter yet.
+            No qualifiers yet ({activeCatMeta.qualificationNote}).
           </p>
         ) : (
           ranked.map((r, idx) => (
             <Link
               key={r.player.id}
               href={`/players/${r.player.id}`}
-              className="flex items-center justify-between px-4 py-3 hover:bg-zinc-100 transition-colors"
+              className="flex items-center justify-between px-3.5 py-3 hover:bg-zinc-50 active:bg-zinc-100 transition-colors"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <span
                   className={cn(
-                    'w-6 text-xs font-extrabold tabular-nums',
+                    'inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-extrabold tabular-nums shrink-0',
                     idx === 0
-                      ? 'text-black'
+                      ? 'bg-amber-100 text-amber-800 border border-amber-200'
                       : idx === 1
-                        ? 'text-zinc-700'
+                        ? 'bg-sky-100 text-sky-800 border border-sky-200'
                         : idx === 2
-                          ? 'text-zinc-500'
-                          : 'text-zinc-600'
+                          ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                          : 'bg-zinc-100 text-zinc-500'
                   )}
                 >
-                  #{idx + 1}
+                  {idx + 1}
                 </span>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <p className="text-sm font-semibold text-black truncate">
+                    <p className="text-sm font-bold text-black truncate">
                       {r.player.fullName}
                     </p>
                     <Badge variant="outline" className="text-[10px] px-1.5 py-0">

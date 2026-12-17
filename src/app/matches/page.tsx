@@ -96,14 +96,17 @@ export default function MatchesPage() {
             return (
               <div
                 key={m.id}
-                className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-3"
+                className={cn(
+                  'rounded-2xl border bg-white p-3.5 space-y-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]',
+                  m.status === 'live' ? 'border-emerald-300' : 'border-zinc-200/90'
+                )}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs text-zinc-500">
-                    <Calendar className="h-3.5 w-3.5" />
+                  <div className="flex items-center gap-2 text-[11px] text-zinc-500">
+                    <Calendar className="h-3 w-3" />
                     <span>{formatShortDate(m.completedAt ?? m.createdAt)}</span>
                     <span>•</span>
-                    <span>
+                    <span className="font-semibold text-zinc-700">
                       {m.format} ({m.oversPerInnings} ov)
                     </span>
                   </div>
@@ -111,7 +114,7 @@ export default function MatchesPage() {
                     <Badge
                       variant={
                         m.status === 'live'
-                          ? 'default'
+                          ? 'emerald'
                           : m.status === 'completed'
                             ? 'secondary'
                             : 'amber'
@@ -120,7 +123,7 @@ export default function MatchesPage() {
                       {m.status === 'live'
                         ? 'LIVE'
                         : m.status === 'completed'
-                          ? 'COMPLETED'
+                          ? 'DONE'
                           : 'SETUP'}
                     </Badge>
                     {isAdmin && (
@@ -183,7 +186,7 @@ export default function MatchesPage() {
                             </>
                           ) : (
                             <>
-                              <Eye className="h-3.5 w-3.5" /> Spectate Live
+                              <Eye className="h-3.5 w-3.5 text-emerald-600" /> Watch
                             </>
                           )}
                         </Link>
@@ -196,10 +199,10 @@ export default function MatchesPage() {
                     <Button asChild size="sm" variant="secondary" className="w-full">
                       <Link href={`/matches/${m.id}`}>
                         {m.status === 'completed'
-                          ? 'View Scorecard & Stats'
+                          ? 'Scorecard'
                           : isAdmin
                             ? 'Continue Setup'
-                            : 'View Match Setup'}
+                            : 'Details'}
                         <ArrowRight className="h-3.5 w-3.5" />
                       </Link>
                     </Button>

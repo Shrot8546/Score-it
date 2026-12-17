@@ -120,11 +120,11 @@ export function PlayerSelectorPanel({
       {/* Top Search & Quick Add Guest */}
       <div className="flex flex-col sm:flex-row gap-2">
         <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-9500" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by name, mobile, or PLY-ID..."
+            placeholder="Search name, phone, or ID..."
             className="pl-10"
           />
         </div>
@@ -154,21 +154,21 @@ export function PlayerSelectorPanel({
       <div className="rounded-2xl border border-zinc-200 bg-white p-3.5 space-y-2.5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Users className="h-4 w-4 text-zinc-800" />
+            <Users className="h-4 w-4 text-sky-600" />
             <span className="text-xs font-semibold text-zinc-900">
-              Available Today ({selectedList.length})
+              Playing ({selectedList.length})
             </span>
           </div>
           <div className="flex items-center gap-1.5 text-[11px] text-zinc-500">
-            <span>{selectedPlayerIds.size} registered</span>
+            <span className="text-sky-700 font-medium">{selectedPlayerIds.size} reg</span>
             <span>•</span>
-            <span>{selectedGuestIds.size} guests</span>
+            <span className="text-amber-700 font-medium">{selectedGuestIds.size} guest</span>
           </div>
         </div>
 
         {selectedList.length === 0 ? (
-          <p className="text-xs text-zinc-9500 py-1">
-            Tap players below or add a guest to mark who is playing today.
+          <p className="text-xs text-zinc-500 py-1">
+            Tap players below or add a guest.
           </p>
         ) : (
           <div className="flex flex-wrap gap-1.5">
@@ -180,8 +180,8 @@ export function PlayerSelectorPanel({
                 className={cn(
                   'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer',
                   item.isGuest
-                    ? 'border-zinc-300 bg-zinc-100 text-zinc-800 hover:bg-zinc-200'
-                    : 'border-black/30 bg-zinc-100 text-black hover:bg-zinc-200'
+                    ? 'border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                    : 'border-sky-200 bg-sky-50 text-sky-900 hover:bg-sky-100'
                 )}
               >
                 <span>{item.name}</span>
@@ -216,7 +216,7 @@ export function PlayerSelectorPanel({
                   onClick={() => onTogglePlayer({ playerId: p.id })}
                   className={cn(
                     'w-full flex items-center justify-between gap-3 px-3.5 py-3 text-left transition-colors cursor-pointer',
-                    isSelected ? 'bg-zinc-100' : 'hover:bg-white'
+                    isSelected ? 'bg-sky-50/50' : 'hover:bg-zinc-50'
                   )}
                 >
                   <div className="flex items-center gap-3 min-w-0">
@@ -224,7 +224,7 @@ export function PlayerSelectorPanel({
                       className={cn(
                         'h-9 w-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0 border',
                         isSelected
-                          ? 'bg-black text-white border-black'
+                          ? 'bg-sky-600 text-white border-sky-600'
                           : 'bg-zinc-100 text-zinc-700 border-zinc-200'
                       )}
                     >
@@ -246,7 +246,7 @@ export function PlayerSelectorPanel({
                     className={cn(
                       'h-6 w-6 rounded-lg border flex items-center justify-center shrink-0 transition-colors',
                       isSelected
-                        ? 'bg-black border-black text-white'
+                        ? 'bg-sky-600 border-sky-600 text-white'
                         : 'border-zinc-300 bg-white'
                     )}
                   >
@@ -263,9 +263,9 @@ export function PlayerSelectorPanel({
       <Dialog open={guestModalOpen} onOpenChange={setGuestModalOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add Guest Player</DialogTitle>
+            <DialogTitle>Add Guest</DialogTitle>
             <DialogDescription>
-              Guests get a temporary match identity and full scorecard stats without creating a duplicate permanent account.
+              Temporary match profile. Linkable to a permanent account later.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreateGuest} className="space-y-3 mt-2">
@@ -283,7 +283,7 @@ export function PlayerSelectorPanel({
             </div>
             <div>
               <Label htmlFor="guest-phone" className="block mb-1.5">
-                Mobile Number (optional — helps link later)
+                Mobile (optional)
               </Label>
               <Input
                 id="guest-phone"

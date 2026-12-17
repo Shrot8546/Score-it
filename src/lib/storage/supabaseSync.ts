@@ -16,6 +16,7 @@ import type {
   TeamPlayer,
   WicketRecord,
 } from '@/types/cricket';
+import { decodeCustomRulesFromDb } from '@/lib/cricket/rules';
 
 function groupByMatchId<T extends { match_id: string }>(rows: T[]): Map<string, T[]> {
   const map = new Map<string, T[]>();
@@ -186,12 +187,8 @@ export async function fetchSupabaseState(
     const rawCustomRules: MatchRules['customRules'] = Array.isArray(r?.custom_rules)
       ? (r.custom_rules as MatchRules['customRules'])
       : [];
-    const sysLmMarker = rawCustomRules.find((item) => item?.id === '__sys_last_man_mode__');
-    const decodedLmMode =
-      sysLmMarker?.title === 'team_a' || sysLmMarker?.title === 'team_b'
-        ? sysLmMarker.title
-        : undefined;
-    const visibleCustomRules = rawCustomRules.filter((item) => item?.id !== '__sys_last_man_mode__');
+    const { decodedLastManMode, shotDirectionEnabled, visibleCustomRules } =
+      decodeCustomRulesFromDb(rawCustomRules);
 
     const rules: MatchRules = r
       ? {
@@ -226,8 +223,9 @@ export async function fetchSupabaseState(
           overthrowRunsAllowed: r.overthrow_runs_allowed,
           penaltyRunsAllowed: r.penalty_runs_allowed,
           lastManBatting: r.last_man_batting,
-          lastManMode: decodedLmMode ?? (r.last_man_batting ? 'both' : 'off'),
+          lastManMode: decodedLastManMode ?? (r.last_man_batting ? 'both' : 'off'),
           oneTipOneHandCatch: r.one_tip_one_hand_catch,
+          shotDirectionEnabled,
           customRules: visibleCustomRules,
           rulesConfirmed: r.rules_confirmed,
         }
@@ -262,6 +260,7 @@ export async function fetchSupabaseState(
           penaltyRunsAllowed: true,
           lastManBatting: false,
           oneTipOneHandCatch: false,
+          shotDirectionEnabled: true,
           customRules: [],
           rulesConfirmed: false,
         };

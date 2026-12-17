@@ -9,7 +9,12 @@ import {
   replayInnings,
   suggestPlayerOfMatch,
 } from '@/lib/cricket/engine';
-import { createDefaultMatchRules, diffMatchRules } from '@/lib/cricket/rules';
+import {
+  createDefaultMatchRules,
+  decodeCustomRulesFromDb,
+  diffMatchRules,
+  encodeCustomRulesForDb,
+} from '@/lib/cricket/rules';
 import {
   evaluateAttendeesForBalancing,
   generateBalancedTeams,
@@ -306,5 +311,27 @@ describe('ScoreIt Prompt 2 Features', () => {
         await fs.rm(dbFile, { force: true });
       }
     }
+  });
+
+  it('encodes, decodes, and diffs shotDirectionEnabled rule cleanly', () => {
+    const defaultOn = createDefaultMatchRules('m-shot', 10, 7, false);
+    expect(defaultOn.shotDirectionEnabled).toBe(true);
+
+    const startOff = createDefaultMatchRules('m-shot', 10, 7, false, false);
+    expect(startOff.shotDirectionEnabled).toBe(false);
+
+    const diffs = diffMatchRules(defaultOn, startOff);
+    expect(diffs.some((d) => d.field === 'shotDirectionEnabled' && d.previousValue === 'ON' && d.newValue === 'OFF')).toBe(true);
+
+    const encoded = encodeCustomRulesForDb({
+      customRules: [{ id: 'cr1', title: 'Wall = 4', description: '', enabled: true }],
+      lastManMode: 'team_a',
+      shotDirectionEnabled: false,
+    });
+    const decoded = decodeCustomRulesFromDb(encoded);
+    expect(decoded.shotDirectionEnabled).toBe(false);
+    expect(decoded.decodedLastManMode).toBe('team_a');
+    expect(decoded.visibleCustomRules).toHaveLength(1);
+    expect(decoded.visibleCustomRules[0].id).toBe('cr1');
   });
 });

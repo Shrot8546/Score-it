@@ -12,7 +12,8 @@ export function createDefaultMatchRules(
   matchId: string,
   overs: number = 10,
   playersPerTeam: number = 8,
-  lastManBatting: boolean = false
+  lastManBatting: boolean = false,
+  shotDirectionEnabled: boolean = true
 ): MatchRules {
   const maxWickets = lastManBatting
     ? Math.max(1, playersPerTeam)
@@ -53,6 +54,7 @@ export function createDefaultMatchRules(
     lastManBatting,
     lastManMode: lastManBatting ? 'both' : 'off',
     oneTipOneHandCatch: false,
+    shotDirectionEnabled,
     customRules: [],
     rulesConfirmed: false,
   };
@@ -203,12 +205,54 @@ export function buildRulesSummary(rules: MatchRules): RuleSummarySection[] {
         `Overthrows: ${rules.overthrowRunsAllowed ? 'ON' : 'OFF'} • Penalty Runs: ${rules.penaltyRunsAllowed ? 'ON' : 'OFF'}`,
         `Retired Hurt: ${rules.retiredHurtAllowed ? 'Allowed' : 'No'} • Retired Out: ${rules.retiredOutAllowed ? 'Allowed' : 'No'}`,
         `One-Tip-One-Hand Catch: ${rules.oneTipOneHandCatch ? 'Enabled' : 'Disabled'}`,
+        `Shot Direction: ${rules.shotDirectionEnabled !== false ? 'ON' : 'OFF'}`,
         ...rules.customRules
           .filter((r) => r.enabled)
           .map((r) => `${r.title}${r.description ? `: ${r.description}` : ''}`),
       ],
     },
   ];
+}
+
+const SYS_LAST_MAN_MARKER = '__sys_last_man_mode__';
+const SYS_SHOT_DIR_OFF_MARKER = '__sys_shot_dir_off__';
+
+/**
+ * Serialize system rule markers into custom_rules JSONB without requiring schema alterations.
+ */
+export function encodeCustomRulesForDb(
+  rules: Pick<MatchRules, 'customRules' | 'lastManMode' | 'shotDirectionEnabled'>
+): MatchRules['customRules'] {
+  const base = rules.customRules.filter(
+    (r) => r.id !== SYS_LAST_MAN_MARKER && r.id !== SYS_SHOT_DIR_OFF_MARKER
+  );
+  if (rules.lastManMode === 'team_a' || rules.lastManMode === 'team_b') {
+    base.push({ id: SYS_LAST_MAN_MARKER, title: rules.lastManMode, description: '', enabled: true });
+  }
+  if (rules.shotDirectionEnabled === false) {
+    base.push({ id: SYS_SHOT_DIR_OFF_MARKER, title: 'off', description: '', enabled: true });
+  }
+  return base;
+}
+
+/**
+ * Decode custom_rules JSONB markers back into typed MatchRules fields.
+ */
+export function decodeCustomRulesFromDb(rawCustomRules: MatchRules['customRules']) {
+  const sysLmMarker = rawCustomRules.find((item) => item?.id === SYS_LAST_MAN_MARKER);
+  const decodedLastManMode: 'team_a' | 'team_b' | undefined =
+    sysLmMarker?.title === 'team_a' || sysLmMarker?.title === 'team_b'
+      ? sysLmMarker.title
+      : undefined;
+  const shotDirOff = rawCustomRules.some((item) => item?.id === SYS_SHOT_DIR_OFF_MARKER);
+  const visibleCustomRules = rawCustomRules.filter(
+    (item) => item?.id !== SYS_LAST_MAN_MARKER && item?.id !== SYS_SHOT_DIR_OFF_MARKER
+  );
+  return {
+    decodedLastManMode,
+    shotDirectionEnabled: !shotDirOff,
+    visibleCustomRules,
+  };
 }
 
 export function diffMatchRules(prev: MatchRules, next: MatchRules): RuleChangeFieldDiff[] {
@@ -230,10 +274,12 @@ export function diffMatchRules(prev: MatchRules, next: MatchRules): RuleChangeFi
     { key: 'lastManBatting', label: 'Last Man Batting' },
     { key: 'lastManMode', label: 'Last Man Standing' },
     { key: 'oneTipOneHandCatch', label: 'One-Tip-One-Hand Catch' },
+    { key: 'shotDirectionEnabled', label: 'Shot Direction' },
     { key: 'customRules', label: 'Custom Colony Rules' },
   ];
 
-  const fmt = (v: unknown): string => {
+  const fmt = (v: unknown, key?: keyof MatchRules): string => {
+    if (key === 'shotDirectionEnabled') return v === false ? 'OFF' : 'ON';
     if (v === null || v === undefined) return 'None';
     if (typeof v === 'boolean') return v ? 'ON' : 'OFF';
     if (Array.isArray(v)) {
@@ -246,8 +292,8 @@ export function diffMatchRules(prev: MatchRules, next: MatchRules): RuleChangeFi
 
   const diffs: RuleChangeFieldDiff[] = [];
   for (const f of fields) {
-    const pVal = fmt(prev[f.key]);
-    const nVal = fmt(next[f.key]);
+    const pVal = fmt(prev[f.key], f.key);
+    const nVal = fmt(next[f.key], f.key);
     if (pVal !== nVal) {
       diffs.push({
         field: String(f.key),

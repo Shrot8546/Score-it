@@ -92,6 +92,7 @@ export interface MatchRules {
   lastManBatting: boolean;
   lastManMode?: LastManMode;
   oneTipOneHandCatch: boolean;
+  shotDirectionEnabled?: boolean;
   customRules: CustomRuleItem[];
   rulesConfirmed: boolean;
 }

@@ -34,13 +34,14 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed inset-x-3 bottom-3 sm:inset-x-auto sm:left-1/2 sm:top-1/2 sm:bottom-auto sm:-translate-x-1/2 sm:-translate-y-1/2 z-50 w-auto sm:w-full sm:max-w-md max-h-[88dvh] overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-4 text-zinc-950 shadow-2xl',
+        'fixed inset-x-0 bottom-0 sm:inset-x-auto sm:left-1/2 sm:top-1/2 sm:bottom-auto sm:-translate-x-1/2 sm:-translate-y-1/2 z-50 w-full sm:max-w-md max-h-[88dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border-t sm:border border-zinc-200 bg-white px-4 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-5 text-zinc-950 shadow-2xl animate-sheet-up',
         className
       )}
       {...props}
     >
+      <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-200 sm:hidden" />
       {children}
-      <DialogPrimitive.Close className="absolute right-3.5 top-3.5 rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-950 focus:outline-none">
+      <DialogPrimitive.Close className="absolute right-3.5 top-3.5 rounded-full bg-zinc-100 p-1.5 text-zinc-500 hover:bg-zinc-200 hover:text-zinc-950 focus:outline-none cursor-pointer">
         <X className="h-4 w-4" />
         <span className="sr-only">Close</span>
       </DialogPrimitive.Close>

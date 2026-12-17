@@ -20,11 +20,11 @@ import { ScoreItTour } from '@/components/tour/ScoreItTour';
 import { AuthLandingGate } from '@/components/auth/AuthLandingGate';
 
 const NAV_ITEMS = [
-  { href: '/', label: 'Home', icon: Home, tourId: 'nav-home', accent: 'text-black' },
-  { href: '/matches', label: 'Matches', icon: Trophy, tourId: 'nav-matches', accent: 'text-emerald-600' },
-  { href: '/players', label: 'Players', icon: Users, tourId: 'nav-players', accent: 'text-sky-600' },
-  { href: '/leaderboards', label: 'Leaders', icon: BarChart3, tourId: 'nav-leaders', accent: 'text-amber-600' },
-  { href: '/profile', label: 'Profile', icon: UserCircle2, tourId: 'nav-profile', accent: 'text-indigo-600' },
+  { href: '/', label: 'Home', icon: Home, tourId: 'nav-home', accent: 'text-black', activePill: 'bg-zinc-100' },
+  { href: '/matches', label: 'Matches', icon: Trophy, tourId: 'nav-matches', accent: 'text-emerald-600', activePill: 'bg-emerald-50' },
+  { href: '/players', label: 'Players', icon: Users, tourId: 'nav-players', accent: 'text-sky-600', activePill: 'bg-sky-50' },
+  { href: '/leaderboards', label: 'Leaders', icon: BarChart3, tourId: 'nav-leaders', accent: 'text-amber-600', activePill: 'bg-amber-50' },
+  { href: '/profile', label: 'Profile', icon: UserCircle2, tourId: 'nav-profile', accent: 'text-indigo-600', activePill: 'bg-indigo-50' },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -69,12 +69,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     syncStatus.pendingCount > 0 || syncStatus.failedCount > 0 || Boolean(syncStatus.lastError);
 
   return (
-    <div className="min-h-dvh bg-white text-zinc-950 flex flex-col">
+    <div className="min-h-dvh bg-zinc-50/75 text-zinc-950 flex flex-col">
       {!isScoringScreen && (
-        <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 backdrop-blur-md">
+        <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/90 backdrop-blur-xl">
           <div className="mx-auto flex h-12 max-w-5xl items-center justify-between px-4 gap-2">
-            <Link href="/" className="flex items-center gap-2 shrink-0" aria-label="Home">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-black text-white">
+            <Link href="/" className="flex items-center gap-2 shrink-0 active:scale-95 transition-transform" aria-label="Home">
+              <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-black text-white shadow-xs">
                 <Zap className="h-3.5 w-3.5" />
               </div>
               <span className="text-sm font-extrabold tracking-tight text-black">ScoreIt</span>
@@ -145,8 +145,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
 
       {!isScoringScreen && (
-        <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-zinc-200 bg-white/95 backdrop-blur-md pb-safe">
-          <div className="grid grid-cols-5 h-14">
+        <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-zinc-200/80 bg-white/92 backdrop-blur-xl pb-safe shadow-[0_-2px_12px_rgba(0,0,0,0.04)]">
+          <div className="grid grid-cols-5 h-15 px-1">
             {NAV_ITEMS.map((item) => {
               const active =
                 item.href === '/'
@@ -159,12 +159,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href={item.href}
                   data-tour={item.tourId}
                   className={cn(
-                    'flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors',
+                    'flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-transform active:scale-90',
                     active ? 'text-black' : 'text-zinc-400 hover:text-zinc-700'
                   )}
                 >
-                  <Icon className={cn('h-4.5 w-4.5', active ? `${item.accent} stroke-[2.25]` : '')} />
-                  <span>{item.label}</span>
+                  <span
+                    className={cn(
+                      'flex h-7 w-11 items-center justify-center rounded-full transition-colors',
+                      active ? item.activePill : 'bg-transparent'
+                    )}
+                  >
+                    <Icon className={cn('h-4 w-4', active ? `${item.accent} stroke-[2.3]` : '')} />
+                  </span>
+                  <span className={active ? 'font-bold text-black' : ''}>{item.label}</span>
                 </Link>
               );
             })}

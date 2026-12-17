@@ -28,6 +28,7 @@ import {
   type ScoringActionKind,
 } from '@/lib/cricket/permissions';
 import { fetchSupabaseState } from '@/lib/storage/supabaseSync';
+import { encodeCustomRulesForDb } from '@/lib/cricket/rules';
 import {
   hashPin,
   readLocalPins,
@@ -325,13 +326,7 @@ async function persistBatchToSupabase(params: {
         penalty_runs_allowed: m.rules.penaltyRunsAllowed,
         last_man_batting: m.rules.lastManBatting,
         one_tip_one_hand_catch: m.rules.oneTipOneHandCatch,
-        custom_rules:
-          m.rules.lastManMode === 'team_a' || m.rules.lastManMode === 'team_b'
-            ? [
-                ...m.rules.customRules.filter((r) => r.id !== '__sys_last_man_mode__'),
-                { id: '__sys_last_man_mode__', title: m.rules.lastManMode, description: '', enabled: true },
-              ]
-            : m.rules.customRules.filter((r) => r.id !== '__sys_last_man_mode__'),
+        custom_rules: encodeCustomRulesForDb(m.rules),
         rules_confirmed: m.rules.rulesConfirmed,
       };
 
@@ -3372,13 +3367,7 @@ export async function saveMatchStateOnServer(params: {
               penalty_runs_allowed: m.rules.penaltyRunsAllowed,
               last_man_batting: m.rules.lastManBatting,
               one_tip_one_hand_catch: m.rules.oneTipOneHandCatch,
-              custom_rules:
-                m.rules.lastManMode === 'team_a' || m.rules.lastManMode === 'team_b'
-                  ? [
-                      ...m.rules.customRules.filter((r) => r.id !== '__sys_last_man_mode__'),
-                      { id: '__sys_last_man_mode__', title: m.rules.lastManMode, description: '', enabled: true },
-                    ]
-                  : m.rules.customRules.filter((r) => r.id !== '__sys_last_man_mode__'),
+              custom_rules: encodeCustomRulesForDb(m.rules),
               rules_confirmed: m.rules.rulesConfirmed,
             },
             { onConflict: 'match_id' }
