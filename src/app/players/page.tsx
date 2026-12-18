@@ -206,56 +206,67 @@ export default function PlayersPage() {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search by name, mobile, or PLY-ID..."
+              placeholder="Search name, phone, ID..."
               className="pl-10"
             />
           </div>
 
-          <div className="rounded-2xl border border-zinc-200 bg-white divide-y divide-zinc-200 overflow-hidden">
+          <div className="rounded-2xl border border-zinc-200/90 bg-white divide-y divide-zinc-100 overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
             {filteredPlayers.map((p) => {
               const linkedGuests = new Set(
                 state.guestPlayers.filter((g) => g.linkedPlayerId === p.id).map((g) => g.id)
               );
               const stats = computePlayerCareerStats(p.id, state.matches, linkedGuests);
+              const roleTone =
+                p.playerRole === 'batter'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  : p.playerRole === 'bowler'
+                    ? 'border-indigo-200 bg-indigo-50 text-indigo-800'
+                    : 'border-sky-200 bg-sky-50 text-sky-800';
               return (
                 <div
                   key={p.id}
-                  className="flex items-center justify-between gap-2 px-4 py-3 hover:bg-zinc-100 transition-colors"
+                  className="flex items-center justify-between gap-2 px-3.5 py-3 hover:bg-zinc-50 active:bg-zinc-100 transition-colors"
                 >
                   <Link
                     href={`/players/${p.id}`}
-                    className="flex-1 min-w-0 flex items-center justify-between gap-3"
+                    className="flex-1 min-w-0 flex items-center justify-between gap-2.5"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="h-10 w-10 rounded-full bg-zinc-100 border border-zinc-200 flex items-center justify-center text-xs font-bold text-black shrink-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className={`h-10 w-10 rounded-full border flex items-center justify-center text-xs font-extrabold shrink-0 ${roleTone} ${
+                          p.isWicketkeeper ? 'ring-2 ring-amber-400/70' : ''
+                        }`}
+                      >
                         {getInitials(p.fullName)}
                       </div>
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <p className="text-sm font-semibold text-black truncate">{p.fullName}</p>
-                          <Badge variant="outline" className="text-[10px] px-1.5 py-0 whitespace-nowrap shrink-0">
-                            {p.playerUid}
-                          </Badge>
-                          {stats.rating !== null && (
-                            <Badge className="text-[10px] px-1.5 py-0 tabular-nums whitespace-nowrap shrink-0">
-                              {stats.rating}
-                            </Badge>
-                          )}
+                        <p className="text-sm font-bold text-black truncate">{p.fullName}</p>
+                        <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-zinc-500 tabular-nums">
+                          <span className="font-semibold text-sky-700">{p.playerUid}</span>
+                          <span>•</span>
+                          <span className="truncate">{maskPhone(p.phone)}</span>
                         </div>
-                        <p className="text-xs text-zinc-500 tabular-nums mt-0.5">
-                          {maskPhone(p.phone)}
-                        </p>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
                       <div className="text-right tabular-nums">
-                        <p className="text-xs font-bold text-black">{stats.runs} runs</p>
-                        <p className="text-[11px] text-zinc-500">
-                          {stats.wickets} wkts • {stats.matches}m
+                        <div className="flex items-center justify-end gap-1">
+                          {stats.rating !== null && (
+                            <Badge variant="indigo" className="text-[10px] px-1.5 py-0">
+                              {stats.rating}
+                            </Badge>
+                          )}
+                          <span className="text-xs font-bold text-emerald-700">
+                            {stats.runs}r
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-zinc-500 mt-0.5">
+                          {stats.wickets}w • {stats.matches}m
                         </p>
                       </div>
-                      <ChevronRight className="h-4 w-4 text-zinc-600" />
+                      <ChevronRight className="h-4 w-4 text-zinc-400" />
                     </div>
                   </Link>
                   {isAdmin && (
@@ -263,7 +274,7 @@ export default function PlayersPage() {
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="h-8 w-8 p-0 text-red-600 hover:text-red-600 shrink-0"
+                      className="h-8 w-8 p-0 text-red-600 hover:bg-red-50 hover:text-red-700 shrink-0"
                       aria-label={`Delete ${p.fullName}`}
                       onClick={() => setDeletingPlayer(p)}
                     >

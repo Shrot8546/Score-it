@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { Check } from 'lucide-react';
 import type { DismissalType, MatchRules, TeamPlayer } from '@/types/cricket';
 import { DISMISSAL_OPTIONS } from '@/lib/cricket/engine';
 import { cn } from '@/lib/utils';
@@ -43,12 +44,12 @@ export function WicketModal(props: WicketModalProps) {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <span>Record Wicket</span>
-            {props.isFreeHit && <Badge variant="amber">FREE HIT ACTIVE</Badge>}
+            {props.isFreeHit && <Badge variant="amber">FREE HIT</Badge>}
           </DialogTitle>
           <DialogDescription>
             {props.isFreeHit
-              ? 'Only Run Out or Retired dismissals are valid on a Free Hit.'
-              : 'Select dismissal details and incoming batter.'}
+              ? 'Run Out or Retired only on Free Hit.'
+              : 'Select out batter, dismissal, and replacement.'}
           </DialogDescription>
         </DialogHeader>
         {props.open && <WicketModalBody {...props} />}
@@ -132,37 +133,52 @@ function WicketModalBody({
     <form onSubmit={handleSubmit} className="space-y-4 mt-2">
           {/* Dismissed Batter */}
           <div>
-            <Label className="block mb-1.5">Dismissed Batter</Label>
+            <Label className="block mb-1.5 text-[11px] uppercase tracking-wider text-zinc-500">
+              Out Batter
+            </Label>
             <div className="grid grid-cols-2 gap-2">
               {[striker, nonStriker]
                 .filter((b): b is TeamPlayer => b !== null)
-                .map((b) => (
-                  <button
-                    key={b.id}
-                    type="button"
-                    onClick={() => setDismissedId(b.id)}
-                    className={cn(
-                      'rounded-xl border p-2.5 text-left text-xs font-semibold transition-colors cursor-pointer',
-                      dismissedId === b.id
-                        ? 'border-red-500 bg-red-500/15 text-red-700'
-                        : 'border-zinc-200 bg-zinc-50 text-zinc-700'
-                    )}
-                  >
-                    <span className="block truncate">{b.displayName}</span>
-                    <span className="text-[10px] text-zinc-500">
-                      {b.id === striker?.id ? 'Striker' : 'Non-striker'}
-                    </span>
-                  </button>
-                ))}
+                .map((b) => {
+                  const selected = dismissedId === b.id;
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => setDismissedId(b.id)}
+                      className={cn(
+                        'rounded-xl border p-2.5 text-left text-xs font-semibold transition-colors cursor-pointer',
+                        selected
+                          ? 'border-2 border-red-500 bg-red-50 text-red-950'
+                          : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="truncate font-bold">{b.displayName}</span>
+                        {selected && (
+                          <span className="rounded bg-red-600 px-1 py-0.5 text-[9px] font-bold uppercase text-white shrink-0">
+                            OUT
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[10px] text-zinc-500">
+                        {b.id === striker?.id ? 'Striker' : 'Non-striker'}
+                      </span>
+                    </button>
+                  );
+                })}
             </div>
           </div>
 
           {/* Dismissal Type */}
           <div>
-            <Label className="block mb-1.5">Dismissal Type</Label>
+            <Label className="block mb-1.5 text-[11px] uppercase tracking-wider text-zinc-500">
+              Dismissal
+            </Label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
               {filteredDismissals.map((opt) => {
                 const blocked = isFreeHit && !opt.allowedOnFreeHit;
+                const selected = dismissalType === opt.id;
                 return (
                   <button
                     key={opt.id}
@@ -171,9 +187,9 @@ function WicketModalBody({
                     onClick={() => setDismissalType(opt.id)}
                     className={cn(
                       'h-9 rounded-xl border px-2 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed',
-                      dismissalType === opt.id
-                        ? 'border-red-500 bg-red-500/15 text-red-700'
-                        : 'border-zinc-200 bg-zinc-50 text-zinc-700'
+                      selected
+                        ? 'border-2 border-red-500 bg-red-50 text-red-950 font-bold'
+                        : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
                     )}
                   >
                     {opt.label}
@@ -186,7 +202,7 @@ function WicketModalBody({
           {/* Fielder involved */}
           {selectedMeta?.needsFielder && (
             <div>
-              <Label className="block mb-1.5">
+              <Label className="block mb-1.5 text-[11px] uppercase tracking-wider text-zinc-500">
                 {selectedMeta.fielderLabel ?? 'Fielder'} (optional)
               </Label>
               <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
@@ -196,10 +212,10 @@ function WicketModalBody({
                     type="button"
                     onClick={() => setFielderId((prev) => (prev === fp.id ? '' : fp.id))}
                     className={cn(
-                      'rounded-full border px-2.5 py-1 text-xs font-medium cursor-pointer',
+                      'rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer',
                       fielderId === fp.id
-                        ? 'border-black bg-black text-white'
-                        : 'border-zinc-200 bg-white text-zinc-700'
+                        ? 'border-2 border-sky-500 bg-sky-50 text-sky-950'
+                        : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
                     )}
                   >
                     {fp.displayName}
@@ -211,9 +227,11 @@ function WicketModalBody({
 
           {/* Run out extras: completed runs + crossed */}
           {dismissalType === 'run_out' && (
-            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 space-y-2.5">
+            <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-3 space-y-2.5">
               <div>
-                <Label className="block mb-1.5">Runs completed before run-out</Label>
+                <Label className="block mb-1.5 text-[11px] text-amber-900">
+                  Completed runs
+                </Label>
                 <div className="grid grid-cols-4 gap-1.5">
                   {[0, 1, 2, 3].map((r) => (
                     <button
@@ -223,7 +241,7 @@ function WicketModalBody({
                       className={cn(
                         'h-8 rounded-lg border text-xs font-bold tabular-nums cursor-pointer',
                         runsCompleted === r
-                          ? 'border-black bg-black text-white'
+                          ? 'border-2 border-amber-500 bg-amber-100 text-amber-950'
                           : 'border-zinc-200 bg-white text-zinc-700'
                       )}
                     >
@@ -233,7 +251,7 @@ function WicketModalBody({
                 </div>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-xs text-zinc-700">Batters crossed before dismissal</span>
+                <span className="text-xs font-medium text-zinc-700">Batters crossed</span>
                 <Switch checked={crossed} onCheckedChange={setCrossed} />
               </div>
             </div>
@@ -242,30 +260,40 @@ function WicketModalBody({
           {/* Incoming Batter */}
           {needsNewBatter ? (
             <div>
-              <Label className="block mb-1.5">New Batter</Label>
+              <Label className="block mb-1.5 text-[11px] uppercase tracking-wider text-zinc-500">
+                New Batter
+              </Label>
               <div className="grid grid-cols-2 gap-1.5 max-h-32 overflow-y-auto">
-                {availableNextBatters.map((nb) => (
-                  <button
-                    key={nb.id}
-                    type="button"
-                    onClick={() => setNewBatterId(nb.id)}
-                    className={cn(
-                      'rounded-xl border px-3 py-2 text-left text-xs font-semibold truncate cursor-pointer',
-                      newBatterId === nb.id
-                        ? 'border-black bg-black text-white'
-                        : 'border-zinc-200 bg-white text-zinc-700'
-                    )}
-                  >
-                    {nb.displayName}
-                  </button>
-                ))}
+                {availableNextBatters.map((nb) => {
+                  const selected = newBatterId === nb.id;
+                  return (
+                    <button
+                      key={nb.id}
+                      type="button"
+                      onClick={() => setNewBatterId(nb.id)}
+                      className={cn(
+                        'rounded-xl border px-3 py-2 text-left text-xs font-semibold flex items-center justify-between gap-1.5 cursor-pointer',
+                        selected
+                          ? 'border-2 border-emerald-500 bg-emerald-50 text-emerald-950 font-bold'
+                          : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
+                      )}
+                    >
+                      <span className="truncate">{nb.displayName}</span>
+                      {selected && (
+                        <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-white shrink-0">
+                          <Check className="h-2.5 w-2.5 stroke-[3]" />
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           ) : (
-            <div className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-700">
+            <div className="rounded-xl border border-amber-200 bg-amber-50/50 px-3 py-2 text-xs text-amber-950 font-medium">
               {willTeamAllOut
-                ? 'Final wicket — innings will complete automatically.'
-                : 'Last Man Batting: surviving batter continues solo.'}
+                ? 'Final wicket — innings completes.'
+                : 'Last Man continues solo.'}
             </div>
           )}
 

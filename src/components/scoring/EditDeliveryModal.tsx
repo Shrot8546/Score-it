@@ -155,8 +155,8 @@ function EditDeliveryForm({
               className={cn(
                 'h-9 rounded-xl border text-xs font-semibold cursor-pointer',
                 extraType === opt.id
-                  ? 'border-black bg-black text-white'
-                  : 'border-zinc-200 bg-white text-zinc-700'
+                  ? 'border-2 border-amber-500 bg-amber-50 text-amber-950 font-bold'
+                  : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
               )}
             >
               {opt.label}
@@ -178,8 +178,12 @@ function EditDeliveryForm({
                 className={cn(
                   'h-9 rounded-xl border text-xs font-bold tabular-nums cursor-pointer',
                   batterRuns === r
-                    ? 'border-black bg-black text-white'
-                    : 'border-zinc-200 bg-white text-zinc-700'
+                    ? r === 6
+                      ? 'border-indigo-600 bg-indigo-600 text-white'
+                      : r === 4
+                        ? 'border-2 border-sky-400 bg-sky-50 text-sky-950'
+                        : 'border-2 border-emerald-500 bg-emerald-50 text-emerald-950'
+                    : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
                 )}
               >
                 {r}
@@ -204,8 +208,8 @@ function EditDeliveryForm({
                 className={cn(
                   'h-9 rounded-xl border text-xs font-bold tabular-nums cursor-pointer',
                   runningRuns === r
-                    ? 'border-black bg-black text-white'
-                    : 'border-zinc-200 bg-white text-zinc-700'
+                    ? 'border-2 border-amber-500 bg-amber-50 text-amber-950'
+                    : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
                 )}
               >
                 {r}
@@ -245,10 +249,10 @@ function EditDeliveryForm({
                 type="button"
                 onClick={() => setShotDirection(sd.id)}
                 className={cn(
-                  'rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer',
+                  'rounded-full border px-2.5 py-1 text-[11px] font-semibold cursor-pointer',
                   shotDirection === sd.id
-                    ? 'border-black bg-black text-white'
-                    : 'border-zinc-200 bg-white text-zinc-500'
+                    ? 'border-2 border-emerald-500 bg-emerald-50 text-emerald-950 font-bold'
+                    : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50'
                 )}
               >
                 {sd.label}
@@ -258,13 +262,13 @@ function EditDeliveryForm({
               type="button"
               onClick={() => setShotDirection('skip')}
               className={cn(
-                'rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer',
+                'rounded-full border px-2.5 py-1 text-[11px] font-semibold cursor-pointer',
                 shotDirection === 'skip' || shotDirection === null
-                  ? 'border-black bg-black text-white'
+                  ? 'border-2 border-zinc-400 bg-zinc-100 text-zinc-900 font-bold'
                   : 'border-zinc-200 bg-white text-zinc-500'
               )}
             >
-              Skip / Unknown
+              Skip
             </button>
           </div>
         </div>

@@ -90,47 +90,54 @@ export function CricketStyleEditor({ player }: { player: RegisteredPlayer }) {
   };
 
   return (
-    <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-4">
+    <div className="rounded-2xl border border-zinc-200/90 bg-white p-3.5 space-y-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Shield className="h-4 w-4 text-black" />
-          <h3 className="text-sm font-bold text-black">Cricket Playing Profile</h3>
+          <Shield className="h-4 w-4 text-sky-600" />
+          <h3 className="text-xs font-bold text-black uppercase tracking-wider">Playing Profile</h3>
         </div>
-        <Button size="sm" disabled={saving} onClick={() => void handleSave()}>
-          {saving ? 'Saving...' : 'Save Styles'}
+        <Button size="sm" className="h-8 text-xs" disabled={saving} onClick={() => void handleSave()}>
+          {saving ? 'Saving...' : 'Save'}
         </Button>
       </div>
 
-      {/* Role: Batter / Bowler / All-Rounder */}
+      {/* Role: Batter (Emerald) / Bowler (Indigo) / All-Rounder (Sky) */}
       <div className="space-y-1.5">
-        <p className="text-xs font-semibold text-zinc-700">Primary Role</p>
+        <p className="text-[11px] font-semibold text-zinc-500">Role</p>
         <div className="grid grid-cols-3 gap-1.5">
-          {ROLE_OPTIONS.map((r) => (
-            <button
-              key={r.id}
-              type="button"
-              onClick={() => setPlayerRole(r.id)}
-              className={cn(
-                'h-9 rounded-xl border text-xs font-semibold cursor-pointer',
-                playerRole === r.id
-                  ? 'border-black bg-black text-white'
-                  : 'border-zinc-200 bg-white text-zinc-700'
-              )}
-            >
-              {r.label}
-            </button>
-          ))}
+          {ROLE_OPTIONS.map((r) => {
+            const active = playerRole === r.id;
+            const roleStyle =
+              r.id === 'batter'
+                ? 'border-2 border-emerald-500 bg-emerald-50 text-emerald-950 font-bold'
+                : r.id === 'bowler'
+                  ? 'border-2 border-indigo-500 bg-indigo-50 text-indigo-950 font-bold'
+                  : 'border-2 border-sky-500 bg-sky-50 text-sky-950 font-bold';
+            return (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => setPlayerRole(r.id)}
+                className={cn(
+                  'h-9 rounded-xl border text-xs font-semibold transition-colors cursor-pointer',
+                  active ? roleStyle : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50'
+                )}
+              >
+                {r.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {/* Batting Style */}
       <div className="space-y-1.5">
-        <p className="text-xs font-semibold text-zinc-700">Batting Style</p>
+        <p className="text-[11px] font-semibold text-zinc-500">Batting</p>
         <div className="grid grid-cols-2 gap-1.5">
           {(
             [
-              { id: 'right_hand', label: 'Right-Hand Bat' },
-              { id: 'left_hand', label: 'Left-Hand Bat' },
+              { id: 'right_hand', label: 'Right-Hand' },
+              { id: 'left_hand', label: 'Left-Hand' },
             ] as const
           ).map((b) => (
             <button
@@ -138,10 +145,10 @@ export function CricketStyleEditor({ player }: { player: RegisteredPlayer }) {
               type="button"
               onClick={() => setBattingStyle(b.id)}
               className={cn(
-                'h-9 rounded-xl border text-xs font-semibold cursor-pointer',
+                'h-9 rounded-xl border text-xs font-semibold transition-colors cursor-pointer',
                 battingStyle === b.id
-                  ? 'border-black bg-black text-white'
-                  : 'border-zinc-200 bg-white text-zinc-700'
+                  ? 'border-2 border-emerald-500 bg-emerald-50 text-emerald-950 font-bold'
+                  : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50'
               )}
             >
               {b.label}
@@ -152,9 +159,9 @@ export function CricketStyleEditor({ player }: { player: RegisteredPlayer }) {
 
       {/* Bowling Arm & Action (if Bowler or All-Rounder) */}
       {canBowl && (
-        <div className="space-y-3 pt-1 border-t border-zinc-200">
+        <div className="space-y-3 pt-2 border-t border-zinc-100">
           <div className="space-y-1.5">
-            <p className="text-xs font-semibold text-zinc-700">Bowling Arm</p>
+            <p className="text-[11px] font-semibold text-zinc-500">Bowling Arm</p>
             <div className="grid grid-cols-2 gap-1.5">
               {(
                 [
@@ -167,10 +174,10 @@ export function CricketStyleEditor({ player }: { player: RegisteredPlayer }) {
                   type="button"
                   onClick={() => setBowlingArm(a.id)}
                   className={cn(
-                    'h-9 rounded-xl border text-xs font-semibold cursor-pointer',
+                    'h-9 rounded-xl border text-xs font-semibold transition-colors cursor-pointer',
                     bowlingArm === a.id
-                      ? 'border-black bg-black text-white'
-                      : 'border-zinc-200 bg-white text-zinc-700'
+                      ? 'border-2 border-indigo-500 bg-indigo-50 text-indigo-950 font-bold'
+                      : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50'
                   )}
                 >
                   {a.label}
@@ -180,7 +187,7 @@ export function CricketStyleEditor({ player }: { player: RegisteredPlayer }) {
           </div>
 
           <div className="space-y-1.5">
-            <p className="text-xs font-semibold text-zinc-700">Bowling Action / Type</p>
+            <p className="text-[11px] font-semibold text-zinc-500">Action</p>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
               {ACTION_OPTIONS.map((act) => (
                 <button
@@ -188,10 +195,10 @@ export function CricketStyleEditor({ player }: { player: RegisteredPlayer }) {
                   type="button"
                   onClick={() => setBowlingAction(act.id)}
                   className={cn(
-                    'h-9 rounded-xl border px-2 text-xs font-semibold truncate cursor-pointer',
+                    'h-9 rounded-xl border px-2 text-xs font-semibold truncate transition-colors cursor-pointer',
                     bowlingAction === act.id
-                      ? 'border-black bg-black text-white'
-                      : 'border-zinc-200 bg-white text-zinc-700'
+                      ? 'border-2 border-indigo-500 bg-indigo-50 text-indigo-950 font-bold'
+                      : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50'
                   )}
                 >
                   {act.label}
@@ -203,16 +210,13 @@ export function CricketStyleEditor({ player }: { player: RegisteredPlayer }) {
       )}
 
       {/* Wicketkeeper Toggle */}
-      <div className="flex items-center justify-between rounded-xl border border-zinc-200 bg-white px-3 py-2.5">
-        <div>
-          <p className="text-xs font-semibold text-black">Wicketkeeper</p>
-          <p className="text-[11px] text-zinc-500">Can keep wickets behind the stumps</p>
-        </div>
+      <div className="flex items-center justify-between rounded-xl border border-amber-200/80 bg-amber-50/40 px-3 py-2">
+        <span className="text-xs font-bold text-black">Wicketkeeper (WK)</span>
         <Switch checked={isWicketkeeper} onCheckedChange={setIsWicketkeeper} />
       </div>
 
       {savedMsg && (
-        <p className="text-xs text-zinc-800 flex items-center gap-1.5">
+        <p className="text-xs font-semibold text-emerald-700 flex items-center gap-1.5">
           <CheckCircle2 className="h-3.5 w-3.5" /> {savedMsg}
         </p>
       )}

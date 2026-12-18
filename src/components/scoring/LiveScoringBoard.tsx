@@ -539,51 +539,37 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
           </div>
         </div>
 
-        {/* Assigned Scorer Banner */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            Scorer:{' '}
-            <strong className="text-indigo-700">
-              {scorerNames.length > 0 ? scorerNames.join(', ') : 'Admin'}
-            </strong>
-          </span>
-          {!canScore && (
-            <span className="text-zinc-400 font-medium">View-only</span>
-          )}
-        </div>
-
         {/* Main Score Row */}
         <div className="flex items-end justify-between gap-3">
           <div>
             <div className="flex items-center gap-1.5">
-              <p className="text-xs font-semibold text-zinc-500">
+              <p className="text-xs font-bold text-zinc-600">
                 {scorecard.battingTeam.name}
               </p>
               {currentInnings.isSuperOver && (
                 <Badge variant="amber" className="text-[10px] px-1.5 py-0">
-                  <Zap className="h-2.5 w-2.5 mr-0.5" /> Super Over{' '}
+                  <Zap className="h-2.5 w-2.5 mr-0.5" /> SO{' '}
                   {Math.ceil((currentInnings.inningsNumber - 2) / 2)}
                 </Badge>
               )}
             </div>
-            <div className="flex items-baseline gap-2.5">
-              <span className="text-4xl font-extrabold tracking-tight tabular-nums text-black">
+            <div className="flex items-baseline gap-2">
+              <span className="text-4xl font-extrabold tracking-tight tabular-nums text-black leading-none">
                 {currentInnings.totalRuns}/{currentInnings.totalWickets}
               </span>
-              <span className="text-base font-semibold tabular-nums text-zinc-700">
+              <span className="text-sm font-bold tabular-nums text-zinc-600">
                 {formatOvers(currentInnings.legalBalls)}/{effectiveMaxOvers} ov
               </span>
             </div>
           </div>
 
           <div className="text-right tabular-nums space-y-0.5">
-            <p className="text-xs text-zinc-600">
+            <p className="text-xs text-zinc-500">
               CRR <span className="font-bold text-black">{crr.toFixed(2)}</span>
             </p>
             {currentInnings.targetRuns !== null && (
-              <p className="text-xs text-emerald-700 font-semibold">
-                Target {currentInnings.targetRuns} • RRR {rrr !== null ? rrr.toFixed(2) : '-'}
+              <p className="text-xs text-emerald-700 font-bold">
+                Target {currentInnings.targetRuns}
               </p>
             )}
           </div>
@@ -591,12 +577,13 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
 
         {/* Chase Equation / Free Hit Banner */}
         {currentInnings.targetRuns !== null && currentInnings.status === 'in_progress' && (
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs font-semibold text-emerald-950 flex items-center justify-between tabular-nums">
+          <div className="rounded-xl border border-emerald-300 bg-emerald-50/80 px-3 py-1.5 text-xs font-bold text-emerald-950 flex items-center justify-between tabular-nums">
             <span>
-              Need {runsNeeded} run{runsNeeded === 1 ? '' : 's'} from {ballsRemaining} ball
-              {ballsRemaining === 1 ? '' : 's'}
+              Need {runsNeeded} ({ballsRemaining}b)
             </span>
-            <span className="text-emerald-700">vs {scorecard.bowlingTeam.shortName}</span>
+            <span className="text-emerald-700">
+              RRR {rrr !== null ? rrr.toFixed(2) : '-'}
+            </span>
           </div>
         )}
 
@@ -873,31 +860,35 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
           </form>
         )}
 
-        {/* Active Rule Quick Hint */}
-        {currentInnings.status === 'in_progress' && (
-          <div className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[11px] text-zinc-500 flex flex-wrap items-center justify-between gap-2">
-            <span>
-              Next Wide: <strong className="text-zinc-800">+{nextWidePenalty}</strong>
-              {currentInnings.consecutiveWides > 0 &&
-                ` (${currentInnings.consecutiveWides} consecutive)`}
-            </span>
-            <span>
-              NB: <strong className="text-zinc-800">+{match.rules.noBallPenaltyRuns}</strong>
-              {match.rules.noBallFreeHitAwarded ? ' + FH' : ''}
-            </span>
-            {match.rules.powerplayOvers &&
-              Math.floor(currentInnings.legalBalls / 6) < match.rules.powerplayOvers && (
-                <Badge variant="default" className="text-[10px]">
-                  Powerplay ({Math.floor(currentInnings.legalBalls / 6) + 1}/{match.rules.powerplayOvers})
+        {/* Contextual Active Rule Signals (Only shown when special rule active) */}
+        {currentInnings.status === 'in_progress' &&
+          (currentInnings.consecutiveWides > 0 ||
+            nextWidePenalty !== 1 ||
+            Boolean(
+              match.rules.powerplayOvers &&
+                Math.floor(currentInnings.legalBalls / 6) < match.rules.powerplayOvers
+            ) ||
+            match.rules.oneTipOneHandCatch) && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(currentInnings.consecutiveWides > 0 || nextWidePenalty !== 1) && (
+                <Badge variant="amber" className="text-[10px]">
+                  Next Wide +{nextWidePenalty}
+                  {currentInnings.consecutiveWides > 0 && ` (#${currentInnings.consecutiveWides + 1})`}
                 </Badge>
               )}
-            {match.rules.oneTipOneHandCatch && (
-              <Badge variant="amber" className="text-[10px]">
-                1-Tip-1-Hand ON
-              </Badge>
-            )}
-          </div>
-        )}
+              {match.rules.powerplayOvers &&
+                Math.floor(currentInnings.legalBalls / 6) < match.rules.powerplayOvers && (
+                  <Badge variant="sky" className="text-[10px]">
+                    PP {Math.floor(currentInnings.legalBalls / 6) + 1}/{match.rules.powerplayOvers}
+                  </Badge>
+                )}
+              {match.rules.oneTipOneHandCatch && (
+                <Badge variant="violet" className="text-[10px]">
+                  1-Tip-1-Hand
+                </Badge>
+              )}
+            </div>
+          )}
 
         {/* Clean One-Tap Trigger to View Latest Deliveries */}
         {innDeliveries.length > 0 && (
@@ -971,10 +962,12 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                   className={cn(
                     'h-14 rounded-2xl border text-xl font-extrabold tabular-nums transition-transform active:scale-95 disabled:opacity-50 cursor-pointer',
                     runs === 6
-                      ? 'border-indigo-700 bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm'
+                      ? 'border-indigo-700 bg-indigo-600 text-white hover:bg-indigo-700 shadow-xs'
                       : runs === 4
-                        ? 'border-sky-300 bg-sky-50 text-sky-900 hover:bg-sky-100'
-                        : 'border-zinc-200 bg-white text-zinc-900 hover:bg-zinc-100'
+                        ? 'border-2 border-sky-400 bg-sky-50 text-sky-900 hover:bg-sky-100'
+                        : runs === 0
+                          ? 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100'
+                          : 'border-zinc-200 bg-white text-black hover:bg-zinc-50 shadow-[0_1px_1px_rgba(0,0,0,0.03)]'
                   )}
                 >
                   {runs}
@@ -1010,7 +1003,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                 onClick={() =>
                   needsBowlerSelection ? setBowlerPickerOpen(true) : setExtraSheet('bye')
                 }
-                className="h-12 rounded-xl border border-zinc-200 bg-white text-xs font-bold text-zinc-800 hover:bg-zinc-50 disabled:opacity-35 active:scale-95 cursor-pointer"
+                className="h-12 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-bold text-zinc-700 hover:bg-zinc-100 disabled:opacity-35 active:scale-95 cursor-pointer"
               >
                 Bye
               </button>
@@ -1020,7 +1013,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                 onClick={() =>
                   needsBowlerSelection ? setBowlerPickerOpen(true) : setExtraSheet('leg_bye')
                 }
-                className="h-12 rounded-xl border border-zinc-200 bg-white text-xs font-bold text-zinc-800 hover:bg-zinc-50 disabled:opacity-35 active:scale-95 cursor-pointer"
+                className="h-12 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-bold text-zinc-700 hover:bg-zinc-100 disabled:opacity-35 active:scale-95 cursor-pointer"
               >
                 Leg Bye
               </button>
@@ -1030,7 +1023,7 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                 onClick={() =>
                   needsBowlerSelection ? setBowlerPickerOpen(true) : setWicketModalOpen(true)
                 }
-                className="h-12 rounded-xl border border-red-300 bg-red-50 text-xs font-extrabold text-red-700 hover:bg-red-100 active:scale-95 cursor-pointer"
+                className="h-12 rounded-xl border-2 border-red-400 bg-red-50 text-xs font-extrabold text-red-700 hover:bg-red-100 active:scale-95 cursor-pointer"
               >
                 Wicket
               </button>
@@ -1340,36 +1333,43 @@ export function LiveScoringBoard({ match }: { match: MatchRecord }) {
                     }
                   }}
                   className={cn(
-                    'w-full flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-sm font-semibold',
+                    'w-full flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-sm font-semibold transition-colors',
                     selected
-                      ? 'border-black bg-black text-white cursor-pointer'
+                      ? 'border-2 border-indigo-500 bg-indigo-50/80 text-indigo-950 cursor-pointer'
                       : elig.allowed
-                        ? 'border-zinc-200 bg-white text-zinc-900 hover:bg-zinc-100 cursor-pointer'
+                        ? 'border-zinc-200 bg-white text-zinc-900 hover:bg-zinc-50 cursor-pointer'
                         : 'border-zinc-200 bg-zinc-50 text-zinc-400 opacity-65 cursor-not-allowed'
                   )}
                 >
                   <div className="min-w-0">
-                    <span className="block truncate">{bw.displayName}</span>
+                    <span className="block truncate font-bold">{bw.displayName}</span>
                     {!elig.allowed && elig.reason && (
                       <span className="block text-[10px] font-medium text-red-600">
                         {elig.reason}
                       </span>
                     )}
                   </div>
-                  <span
-                    className={cn(
-                      'text-xs tabular-nums shrink-0',
-                      selected ? 'text-zinc-300' : 'text-zinc-500'
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span
+                      className={cn(
+                        'text-xs tabular-nums',
+                        selected ? 'text-indigo-800 font-bold' : 'text-zinc-500'
+                      )}
+                    >
+                      {bwStats
+                        ? `${bwStats.oversDisplay}${
+                            elig.maxBallsAllowed ? `/${Math.floor(elig.maxBallsAllowed / 6)}` : ''
+                          } ov • ${bwStats.wickets}-${bwStats.runsConceded}`
+                        : `0.0${
+                            elig.maxBallsAllowed ? `/${Math.floor(elig.maxBallsAllowed / 6)}` : ''
+                          } ov`}
+                    </span>
+                    {selected && (
+                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-indigo-600 text-white">
+                        <Check className="h-3 w-3 stroke-[3]" />
+                      </span>
                     )}
-                  >
-                    {bwStats
-                      ? `${bwStats.oversDisplay}${
-                          elig.maxBallsAllowed ? `/${Math.floor(elig.maxBallsAllowed / 6)}` : ''
-                        } ov • ${bwStats.wickets}-${bwStats.runsConceded}`
-                      : `0.0${
-                          elig.maxBallsAllowed ? `/${Math.floor(elig.maxBallsAllowed / 6)}` : ''
-                        } ov`}
-                  </span>
+                  </div>
                 </button>
               );
             })}
